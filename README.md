@@ -151,6 +151,36 @@ The app is built to keep that as small as possible: the microphone is never on a
 
 Browsers without speech recognition (Firefox, some in-app browsers) simply don't show the microphone button — typing still works everywhere. To remove the feature entirely, delete the `sb-mic` button from `js/sprout-bot.js`.
 
+## ✨ The floating hologram
+
+A small "4D hologram" drifts slowly around the screen on every page of the app: a **tesseract**
+(the four dimensional cousin of a cube) turning itself inside out around the BrightSprouts seedling,
+beamed up from a little projector. The cube inside a cube is not a trick drawing. It is a real
+four dimensional shape, rotated in four dimensions and then flattened twice to reach the screen,
+the same way a shadow flattens a 3D object. The colour of each edge shows how far along the fourth
+direction it currently is.
+
+It sits on a **transparent layer** over the page, and it is built to be lived with on a reading site:
+
+| Behaviour | Why |
+|---|---|
+| Never takes a click or a tap | The layer is `pointer-events: none`, so every button, link and drawing surface underneath works as if it were not there |
+| Dodges the mouse, and scoots away from a finger tap | So it is never sitting on the thing a child is trying to read or press |
+| Fades right down while typing, drawing with the pen, dragging, or watching a lesson video | Those need full attention |
+| One small round button, bottom left, switches it off | The choice is remembered in that browser (`localStorage` key `bs_holo`) |
+| Off by default for anyone whose device asks for **reduced motion** | If they switch it on they get a still picture parked in the corner, never an animation |
+| Never flashes | The shimmer stays within a few percent of brightness. `audit_holo.html` measures this frame by frame |
+| Stops drawing when the tab is hidden, and lowers its own quality on slow devices | Battery |
+| Does not print | Worksheets stay clean |
+
+Everything is in `js/hologram.js` (the art first, then the code that floats it), with its styles in
+the "floating hologram" block of `css/styles.css`. It draws on one small canvas, uses no images and
+makes no network requests, so it works offline like the rest of the app.
+
+**To remove it entirely:** delete the `js/hologram.js` script tag from `index.html` and its line in
+`sw.js`. **To have it off until a family asks for it:** in `init()` at the bottom of
+`js/hologram.js`, change `pref !== "0" && !S.reduce` to `false`.
+
 ## 📁 Files
 
 ```

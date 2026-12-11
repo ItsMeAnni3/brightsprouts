@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Floating hologram audit</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<!-- Permanent audit for the floating hologram (js/hologram.js). Dev-only.
+
+     "Does it look nice" cannot be checked by a machine. What can be checked is every promise the
+     hologram makes about NOT getting in the way, plus the one claim it makes about maths:
+
+       1. the tesseract is a real one: 16 corners, 32 edges, turned by true 4D rotations
+       2. the art keeps its contract: nothing at boot 0, no visible box, same input same pixels,
+          canvas state handed back untouched, no crash on odd input
+       3. it never flashes: brightness is measured frame by frame, calm and excited
+       4. the page shows through it
+       5. the layer can never take a click, and a button underneath still works
+       6. it stays on screen whatever the mouse does, and it dodges the mouse
+       7. the switch works, remembers, and stops the animation loop
+       8. it is wired into the app: index.html, the service worker, the print rule
+
+     Written without em dashes. -->
+<div class="topbar" style="position:static"><p class="logo">audit</p></div>
+<button id="under" style="position:fixed;left:300px;top:300px;width:160px;height:60px">under</button>
+<pre id="results" style="position:relative;z-index:1000;background:#fff;padding:10px;margin:10px">running…</pre>
+<script src="js/hologram.js"></script>
+<script>
+window.onerror = function (m, s, l) {
+  document.getElementById("results").textContent = "SCRIPT ERROR: " + m + " (line " + l + ")";
+};
+window.addEventListener("load", function () {
+  var out = [], fails = 0;
+  function ok(c, m) { if (!c) { fails++; out.push("FAIL: " + m); } else out.push("ok:   " + m); }
+  function paint() {
+    document.getElementById("results").textContent =
+      (fails === 0 ? "ALL PASS (" + out.length + " checks)" : (fails + " FAILURES")) + "\n\n" + out.join("\n");
+  }
+
+  // The audit shares localStorage with the real site on a developer's machine. Put the family's
+  // own choice back when it is done.
+  var savedPref = null;
+  try { savedPref = localStorage.getItem("bs_holo"); } catch (e) {}
+  function restorePref() {
+    try { if (savedPref === null) localStorage.removeItem("bs_holo"); else localStorage.setItem("bs_holo", savedPref); } catch (e) {}
+  }
+
+  ok(typeof Hologram === "object" && Hologram._test, "js/hologram.js defines Hologram");
+  var T = Hologram._test, A = T.art, M = A._test, S = T.state;
+
+  // ---------- 1. the tesseract is real ----------
+  var V = M.VERTS, E = M.EDGES;
+  ok(V.length === 16, "16 corners (" + V.length + ")");
+  ok(V.every(function (v) { return v.length === 4 && v.every(function (c) { return c === 1 || c === -1; }); }),
+     "every corner is at plus or minus 1 on all four axes");
+  ok(Object.keys(V.reduce(function (m, v) { m[v.join(",")] = 1; return m; }, {})).length === 16, "no corner is listed twice");
+  ok(E.length === 32, "32 edges (" + E.length + ")");
+  ok(E.every(function (e) {
+    var a = V[e[0]], b = V[e[1]], diff = 0;
+    for (var i = 0; i < 4; i++) if (a[i] !== b[i]) diff++;
+    return diff === 1;
+  }), "every edge joins two corners that differ on exactly one axis");
+  ok(Object.keys(E.reduce(function (m, e) { m[Math.min(e[0], e[1]) + "-" + Math.max(e[0], e[1])] = 1; return m; }, {})).length === 32,
+     "no edge is listed twice");
+  var degree = V.map(function () { return 0; });
+  E.forEach(function (e) { degree[e[0]]++; degree[e[1]]++; });
+  ok(degree.every(function (d) { return d === 4; }), "four edges meet at every corner (a cube has three)");
+
+  function len(v) { return Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3]); }
+  var planes = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]], worst = 0, fresh = true, back = 0;
+  planes.forEach(function (p) {
+    [0.3, 1.1, 2.9, -4.4].forEach(function (ang) {
+      V.forEach(function (v) {
+        var r = M.rot4(v, p[0], p[1], ang);
+        if (r === v) fresh = false;
+        worst = Math.max(worst, Math.abs(len(r) - 2));
+        var full = M.rot4(v, p[0], p[1], Math.PI * 2);
+        for (var i = 0; i < 4; i++) back = Math.max(back, Math.abs(full[i] - v[i]));
+      });
+    });
+  });
+  ok(worst < 1e-9, "a 4D rotation never stretches a corner, in any of the six planes (worst " + worst.toExponential(1) + ")");
+  ok(fresh, "rot4 returns a new point and leaves the original alone");
+  ok(back < 1e-9, "a full turn brings every corner home");
+  var w0 = M.rot4([1, 1, 1, 1], 0, 3, 0.7);
+  ok(Math.abs(w0[3] - 1) > 0.05 && Math.abs(w0[1] - 1) < 1e-12 && Math.abs(w0[2] - 1) < 1e-12,
+     "turning in the x-w plane moves a corner along the fourth axis and leaves y and z alone");
+  ok(V.every(function (v) { var p = M.project(M.rot4(v, 0, 3, 0.9)); return isFinite(p.x) && isFinite(p.y) && isFinite(p.s) && p.s > 0; }),
+     "every corner projects to a finite place on screen");
+  var inner = M.project([1, 1, 1, -1]), outer = M.project([1, 1, 1, 1]);
+  ok(Math.abs(inner.s - outer.s) > 0.01, "corners at different w land at different sizes: that is the cube inside the cube");
+
+  // ---------- 2. the art keeps its contract ----------
+  var W = 240, H = 300, DPR = 2;
+  var cv = document.createElement("canvas"); cv.width = W * DPR; cv.height = H * DPR;
+  var cx = cv.getContext("2d", { willReadFrequently: true });
+  function O(o) { var d = { tiltX: 0, tiltY: 0, energy: 0, quality: 2, still: false, boot: 1 }; for (var k in (o || {})) d[k] = o[k]; return d; }
+  function draw(t, o) {
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    A.draw(cx, t, O(o));
+    return cx.getImageData(0, 0, cv.width, cv.height).data;
+  }
+  function inked(d) { var n = 0; for (var i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; }
+  function borderMax(d) {
+    var m = 0, w = cv.width, h = cv.height, x, y;
+    for (x = 0; x < w; x++) { m = Math.max(m, d[x * 4 + 3], d[((h - 1) * w + x) * 4 + 3]); }
+    for (y = 0; y < h; y++) { m = Math.max(m, d[(y * w) * 4 + 3], d[(y * w + w - 1) * 4 + 3]); }
+    return m;
+  }
+
+  ok(inked(draw(3, { boot: 0 })) === 0, "boot 0 paints nothing at all");
+  var full = draw(3, {});
+  ok(inked(full) > 4000, "boot 1 paints a picture (" + inked(full) + " pixels)");
+  var half = inked(draw(3, { boot: 0.4 }));
+  ok(half > 0 && half < inked(full), "half way through booting there is less of it than when finished");
+  [0, 1, 2].forEach(function (q) { ok(inked(draw(5, { quality: q })) > 3000, "quality " + q + " still paints a picture"); });
+  ok(inked(draw(5, { still: true })) > 3000, "the still (reduced motion) pose paints a picture");
+
+  var edge = 0;
+  for (var i = 0; i < 60; i++) {
+    edge = Math.max(edge, borderMax(draw(i * 1.37, { tiltX: Math.sin(i), tiltY: Math.cos(i * 1.7), energy: i % 2, quality: i % 3 })));
+  }
+  ok(edge === 0, "the outer edge of its box is always fully transparent, so it never shows as a rectangle (max alpha " + edge + ")");
+
+  var p1 = draw(7.77, { tiltX: 0.3, energy: 0.5 }), copy = new Uint8ClampedArray(p1);
+  draw(1.23, {});
+  var p2 = draw(7.77, { tiltX: 0.3, energy: 0.5 }), same = true;
+  for (i = 0; i < p2.length; i++) if (p2[i] !== copy[i]) { same = false; break; }
+  ok(same, "same time and same settings give exactly the same pixels (no hidden randomness)");
+
+  cx.setTransform(1.5, 0, 0, 1.5, 3, 4); cx.globalAlpha = 0.5; cx.lineWidth = 3.5; cx.fillStyle = "#123456";
+  cx.strokeStyle = "#654321"; cx.globalCompositeOperation = "source-over"; cx.lineCap = "butt"; cx.lineJoin = "miter";
+  A.draw(cx, 2, O({}));
+  var tr = cx.getTransform();
+  ok(cx.globalAlpha === 0.5 && cx.lineWidth === 3.5 && cx.fillStyle === "#123456" && cx.strokeStyle === "#654321" &&
+     cx.globalCompositeOperation === "source-over" && cx.lineCap === "butt" && cx.lineJoin === "miter" &&
+     tr.a === 1.5 && tr.d === 1.5 && tr.e === 3 && tr.f === 4,
+     "the canvas settings are handed back exactly as they were found");
+  cx.globalAlpha = 1;
+
+  var threw = null;
+  try {
+    [[1e6, {}], [0, {}], [3, { tiltX: 1, tiltY: 1 }], [3, { tiltX: -1, tiltY: -1 }], [3, { boot: 0.001 }],
+     [3, { energy: 1, quality: 0 }], [123456.789, { still: true }]].forEach(function (c) {
+      var d = draw(c[0], c[1]);
+      if (borderMax(d) !== 0) throw new Error("edge not clear at t=" + c[0]);
+    });
+    A.draw(cx, 3, {});                       // a caller that forgets every setting
+  } catch (e) { threw = e; }
+  ok(!threw, "odd inputs (huge time, full tilt, a sliver of boot, missing settings) neither crash nor spill" + (threw ? ": " + threw.message : ""));
+
+  // ---------- 3. it never flashes ----------
+  // Mean brightness of the whole picture, frame by frame at 60 frames a second. Nothing here is
+  // allowed to change it by more than 4% from one frame to the next. Guidance on flashing treats a
+  // swing of 10% as the start of a flash, so this is well inside it, and it is tight on purpose:
+  // while this was being built, one opacity value that strayed a hair above 1 washed out half the
+  // picture for single frames, a 7% jolt that a 10% limit would have waved through.
+  var LIMIT = 0.04;
+  function brightness(d) {
+    var sum = 0;
+    for (var p = 0; p < d.length; p += 4) sum += (0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2]) * d[p + 3] / 255;
+    return sum / (d.length / 4) / 255;
+  }
+  // Brightness is an average over the whole box, so it is measured on a canvas at plain 1x size:
+  // the answer is the same and thousands of frames take seconds instead of a minute.
+  var sm = document.createElement("canvas"); sm.width = W; sm.height = H;
+  var sx = sm.getContext("2d", { willReadFrequently: true });
+  function drawSmall(t, o) {
+    sx.setTransform(1, 0, 0, 1, 0, 0); sx.clearRect(0, 0, W, H);
+    A.draw(sx, t, O(o));
+    return sx.getImageData(0, 0, W, H).data;
+  }
+  function flash(secs, o, from) {
+    var prev = null, big = 0, worstSwing = 0, n = Math.round(secs * 60);
+    for (var f = 0; f < n; f++) {
+      var m = brightness(drawSmall((from || 0) + f / 60, o));
+      if (prev !== null) {
+        var sw = Math.abs(m - prev) / Math.max(prev, m, 0.02);
+        if (sw > worstSwing) worstSwing = sw;
+        if (sw > LIMIT) big++;
+      }
+      prev = m;
+    }
+    return { big: big, worst: worstSwing };
+  }
+  var calm = flash(30, {}), excited = flash(15, { energy: 1 }), midq = flash(10, { quality: 1 }), lowq = flash(10, { quality: 0, energy: 1 });
+  var late = flash(8, { energy: 0.5 }, 3600);       // and an hour in, in case something drifts
+  ok(calm.big === 0, "calm, 30 seconds: no frame changes brightness by more than 4% (worst " + (calm.worst * 100).toFixed(2) + "%)");
+  ok(excited.big === 0, "excited, 15 seconds: no frame changes brightness by more than 4% (worst " + (excited.worst * 100).toFixed(2) + "%)");
+  ok(midq.big === 0, "medium quality: no frame changes brightness by more than 4% (worst " + (midq.worst * 100).toFixed(2) + "%)");
+  ok(lowq.big === 0, "low quality: no frame changes brightness by more than 4% (worst " + (lowq.worst * 100).toFixed(2) + "%)");
+  ok(late.big === 0, "an hour in: no frame changes brightness by more than 4% (worst " + (late.worst * 100).toFixed(2) + "%)");
+  // The slide from calm to excited is eased by the controller, but check the art end to end too.
+  var prevM = null, ramp = 0;
+  for (i = 0; i <= 60; i++) {
+    var mm = brightness(drawSmall(4 + i / 60, { energy: i / 60 }));
+    if (prevM !== null) ramp = Math.max(ramp, Math.abs(mm - prevM) / Math.max(prevM, mm, 0.02));
+    prevM = mm;
+  }
+  ok(ramp < LIMIT, "getting excited over one second is a glide, not a jump (worst frame " + (ramp * 100).toFixed(2) + "%)");
+  // materialising must be a glide too: the scan line may not arrive as a flash
+  prevM = null; ramp = 0;
+  for (i = 0; i <= 96; i++) {
+    mm = brightness(drawSmall(i / 60, { boot: i / 96 }));
+    if (prevM !== null) ramp = Math.max(ramp, Math.abs(mm - prevM));
+    prevM = mm;
+  }
+  ok(ramp < 0.012, "booting up brightens smoothly, never in a jump (largest step " + (ramp * 100).toFixed(2) + "% of full white)");
+  // every opacity the art asks for must be a legal one, or the canvas quietly ignores it
+  var realAlpha = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "globalAlpha"), badAlpha = 0, asked = 0;
+  Object.defineProperty(cx, "globalAlpha", {
+    configurable: true,
+    get: function () { return realAlpha.get.call(this); },
+    set: function (v) { asked++; if (!(v >= 0 && v <= 1)) badAlpha++; realAlpha.set.call(this, v); }
+  });
+  for (i = 0; i < 900; i++) {
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    A.draw(cx, i * 0.0731, O({ energy: (i % 5) / 4, quality: i % 3, tiltX: Math.sin(i), tiltY: Math.cos(i), boot: i % 7 ? 1 : 0.5 }));
+    if (i % 50 === 0) { cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); }
+  }
+  delete cx.globalAlpha;
+  ok(asked > 1000 && badAlpha === 0, "every opacity it sets is between 0 and 1 (" + asked + " checked, " + badAlpha + " out of range)");
+
+  // ---------- 4. the page shows through ----------
+  var d5 = draw(5, {}), solid = 0, total = d5.length / 4;
+  for (i = 3; i < d5.length; i += 4) if (d5[i] > 235) solid++;
+  ok(solid / total < 0.08, "less than 8% of its box is opaque: the rest is glass or nothing (" + (solid / total * 100).toFixed(1) + "%)");
+
+  // ---------- 5. the layer never takes a click ----------
+  T.unmount();
+  S.reduce = false;
+  T.mount();
+  var layer = T.layer(), canvas = T.canvas();
+  ok(layer && layer.getAttribute("aria-hidden") === "true", "the layer is hidden from screen readers");
+  ok(getComputedStyle(layer).pointerEvents === "none" && getComputedStyle(canvas).pointerEvents === "none",
+     "pointer-events is none on the layer and on the canvas");
+  ok(getComputedStyle(layer).position === "fixed", "the layer is fixed over the page");
+  var zi = +getComputedStyle(layer).zIndex;
+  ok(zi > 50 && zi < 100, "it sits above the page and below dialogs, toasts and Sprout's chat (z-index " + zi + ")");
+  // park it right over the test button and press the button
+  var under = document.getElementById("under"), r = under.getBoundingClientRect(), pressed = 0;
+  under.addEventListener("click", function () { pressed++; });
+  T.measure();
+  S.hold = { x: r.left + r.width / 2 - S.cw / 2, y: r.top + r.height / 2 - S.ch / 2 };
+  S.placed = false; S.hasPointer = false; S.ox = S.oy = S.vx = S.vy = 0;
+  for (i = 0; i < 30; i++) T.step(1 / 60);
+  var hitX = S.sx + S.cw / 2, hitY = S.sy + S.ch / 2;
+  ok(Math.abs(hitX - (r.left + r.width / 2)) < 2 && Math.abs(hitY - (r.top + r.height / 2)) < 12, "the hologram is parked right over the test button");
+  var hit = document.elementFromPoint(hitX, hitY);
+  ok(hit === under, "with the hologram parked on a button, the browser still finds the button there");
+  if (hit) hit.click();
+  ok(pressed === 1, "and the button still takes the press");
+  S.hold = null;
+
+  // ---------- 6. it stays on screen, and it dodges ----------
+  T.measure();
+  var outside = 0, lo = Infinity, hi = -Infinity;
+  for (i = 0; i < 4000; i++) {
+    var p = T.driftAt(i * 0.5);
+    if (p.x < 0 || p.y < 0 || p.x + S.cw > S.vw + 0.5 || p.y + S.ch > S.vh + 0.5) outside++;
+    lo = Math.min(lo, p.x); hi = Math.max(hi, p.x);
+  }
+  ok(outside === 0, "over more than half an hour of drifting it never leaves the screen");
+  ok(hi - lo > (S.vw - S.cw) * 0.6, "and it really does travel across the screen (" + Math.round(hi - lo) + "px of " + S.vw + ")");
+
+  S.placed = false; S.ox = S.oy = S.vx = S.vy = 0; S.hasPointer = false; S.clock = 0;
+  for (i = 0; i < 30; i++) T.step(1 / 60);
+  var c0x = S.sx + S.cw / 2, c0y = S.sy + S.ch * 0.45;
+  S.px = c0x + 12; S.py = c0y + 6; S.hasPointer = true;
+  var off = 0, minGap = Infinity;
+  for (i = 0; i < 120; i++) {
+    T.step(1 / 60);
+    if (S.sx < 0 || S.sy < 0 || S.sx + S.cw > S.vw || S.sy + S.ch > S.vh) off++;
+  }
+  var moved = Math.sqrt(Math.pow(S.sx + S.cw / 2 - c0x, 2) + Math.pow(S.sy + S.ch * 0.45 - c0y, 2));
+  ok(moved > 40, "a mouse resting on it pushes it " + Math.round(moved) + "px away within two seconds");
+  ok(S.energy > 0.2 && S.energy <= 1, "and it gets a little excited about it (" + S.energy.toFixed(2) + ")");
+  // chase it into every corner
+  [[2, 2], [S.vw - 2, 2], [2, S.vh - 2], [S.vw - 2, S.vh - 2]].forEach(function (corner) {
+    for (var k = 0; k < 600; k++) {
+      // the mouse closes in on the hologram from the far side, herding it into the corner
+      var hx = S.sx + S.cw / 2, hy = S.sy + S.ch * 0.45;
+      S.px = hx + (hx - corner[0] > 0 ? 30 : -30); S.py = hy + (hy - corner[1] > 0 ? 30 : -30);
+      T.step(1 / 60);
+      if (S.sx < 0 || S.sy < 0 || S.sx + S.cw > S.vw || S.sy + S.ch > S.vh) off++;
+      if (!isFinite(S.sx) || !isFinite(S.sy)) off += 1000;
+    }
+  });
+  ok(off === 0, "herded into all four corners by the mouse, it never leaves the screen");
+  S.hasPointer = false;
+  for (i = 0; i < 240; i++) T.step(1 / 60);
+  ok(Math.abs(S.ox) < 3 && Math.abs(S.oy) < 3, "left alone for four seconds, it settles back onto its path");
+  ok(Math.abs(S.tiltX) <= 1 && Math.abs(S.tiltY) <= 1 && S.energy < 0.05, "tilt stays in range and the excitement dies away");
+
+  // ---------- 7. staying out of the way, and the switch ----------
+  var f = function (html) { var d = document.createElement("div"); d.innerHTML = html; return d.firstChild; };
+  ok(T.isTextField(f("<textarea></textarea>")) && T.isTextField(f('<input type="text">')) && T.isTextField(f("<input>")) &&
+     T.isTextField(f('<input type="email">')) && T.isTextField(f("<select></select>")),
+     "typing places are recognised (text, email, plain input, textarea, select)");
+  ok(!T.isTextField(f('<input type="checkbox">')) && !T.isTextField(f("<button></button>")) &&
+     !T.isTextField(f('<input type="radio">')) && !T.isTextField(f("<a href='#'>x</a>")) && !T.isTextField(null),
+     "and buttons, tick boxes and links are not");
+  var ta = document.createElement("textarea"); ta.style.cssText = "position:fixed;left:0;top:0;width:40px;height:20px";
+  document.body.appendChild(ta); ta.focus();
+  ok(layer.classList.contains("holo-dim"), "it dims when a text box takes focus");
+  ok(+getComputedStyle(layer).opacity <= 1, "the dim state is a real style");
+  ta.blur();
+  ok(!layer.classList.contains("holo-dim"), "and comes back when the text box lets go");
+  document.body.removeChild(ta);
+  document.body.classList.add("inkon");
+  var dimRule = false;
+  Array.prototype.forEach.call(document.styleSheets, function (sh) {
+    try { Array.prototype.forEach.call(sh.cssRules, function (ru) { if (/body\.inkon \.holo-layer/.test(ru.selectorText || "")) dimRule = true; }); } catch (e) {}
+  });
+  document.body.classList.remove("inkon");
+  ok(dimRule, "the stylesheet dims it while the writing pen is switched on");
+
+  var btn = T.button();
+  ok(btn && btn.tagName === "BUTTON" && btn.getAttribute("aria-label"), "the switch is a real, labelled button");
+  var br = btn.getBoundingClientRect();
+  ok(br.width >= 44 && br.height >= 44, "the switch is big enough for a small finger (" + Math.round(br.width) + " by " + Math.round(br.height) + ")");
+  Hologram.on();
+  ok(Hologram.isOn() && btn.getAttribute("aria-pressed") === "true" && localStorage.getItem("bs_holo") === "1", "on: pressed, and remembered as 1");
+  S.reduce = true;                  // off must be instant when nothing is animating
+  Hologram.off();
+  ok(!Hologram.isOn() && btn.getAttribute("aria-pressed") === "false" && localStorage.getItem("bs_holo") === "0", "off: not pressed, and remembered as 0");
+  ok(!T.layer() && S.raf === 0 && !S.mounted, "off removes the layer and leaves no animation frame pending");
+  Hologram.toggle();
+  ok(Hologram.isOn() && T.layer() && S.raf === 0, "switched on under reduced motion it is a still picture: mounted, but no animation loop");
+  var parkedX = S.sx, parkedY = S.sy;
+  ok(parkedX < 40 && parkedY + S.ch <= S.vh, "and it is parked in the bottom left corner, on screen");
+  Hologram.off();
+  S.reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  restorePref();
+
+  // ---------- 8. it is wired into the app ----------
+  var wiring = [
+    ["index.html", /<script src="js\/hologram\.js"><\/script>/, "index.html loads js/hologram.js"],
+    ["sw.js", /"\.\/js\/hologram\.js"/, "the service worker keeps it for offline use"],
+    ["css/styles.css", /@media print\{\.holo-layer,\.holo-toggle\{display:none!important\}\}/, "the stylesheet keeps it out of printed worksheets"],
+    ["js/hologram.js", /^(?![\s\S]*—)[\s\S]*$/, "js/hologram.js is written without em dashes"],
+    ["js/hologram.js", /^(?![\s\S]*(shadowBlur|Math\.random\(|=>))[\s\S]*$/, "no shadowBlur, no Math.random, no arrow functions in js/hologram.js"]
+  ];
+  var done = 0;
+  wiring.forEach(function (w) {
+    fetch(w[0]).then(function (res) { return res.text(); }).then(function (src) {
+      ok(w[1].test(src), w[2]);
+    }).catch(function () {
+      ok(false, w[2] + " (could not read " + w[0] + "; open this page from a web server, not from a file)");
+    }).then(function () { if (++done === wiring.length) paint(); });
+  });
+});
+</script>
+</body></html>

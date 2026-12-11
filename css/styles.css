@@ -1312,6 +1312,32 @@ footer{background:var(--purple-dark);color:#cfc6ee;text-align:center;padding:20p
 @keyframes ws-shadowp{0%,100%{transform:scaleX(1);opacity:.18}50%{transform:scaleX(.8);opacity:.1}}
 @media print{.ws-stage{display:none!important}}
 
+/* ============ The floating hologram (js/hologram.js) ============ */
+/* A transparent layer over the whole page. It can never take a click: pointer-events is off on
+   the layer and on the canvas, so whatever is underneath behaves as if this were not here.
+   It sits above the page and the purple bar, but below every dialog, the toast, the install bar
+   and Sprout's chat, so nothing a child needs to read or press is ever underneath it. */
+.holo-layer{position:fixed;inset:0;z-index:90;pointer-events:none;overflow:hidden;contain:strict;
+  opacity:1;transition:opacity .45s ease}
+.holo-canvas{position:absolute;left:0;top:0;display:block;pointer-events:none;will-change:transform}
+/* Fade right down while a child is typing, holding the pointer down to draw or drag, watching a
+   lesson video, or has the writing pen switched on. */
+.holo-layer.holo-dim,body.inkon .holo-layer{opacity:.2}
+/* Its switch: small, bottom left, level with Sprout's chat button on the other side. */
+.holo-toggle{position:fixed;left:16px;left:max(16px, env(safe-area-inset-left));bottom:88px;z-index:940;
+  width:44px;height:44px;border-radius:50%;padding:0;border:2px solid #fff;color:#fff;
+  background:linear-gradient(135deg,#2ec4b6,#7c5cbf 58%,#ff6b9d);
+  box-shadow:0 6px 16px rgba(45,42,74,.28);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:transform .12s}
+.holo-toggle:hover{transform:scale(1.08)}
+.holo-toggle:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.holo-toggle svg{width:26px;height:26px;display:block}
+.holo-toggle .ht-slash{display:none}
+.holo-toggle:not(.is-on){background:#fff;color:#8a86a8;border-color:#d9d4ee;box-shadow:0 3px 10px rgba(45,42,74,.16)}
+.holo-toggle:not(.is-on) .ht-slash{display:block}
+@media (prefers-reduced-motion: reduce){.holo-layer,.holo-toggle{transition:none}}
+@media print{.holo-layer,.holo-toggle{display:none!important}}
+
 /* ============ The Globe ============ */
 .globewrap{display:grid;grid-template-columns:1fr 320px;gap:20px;margin-top:16px;align-items:start}
 .globestage{background:radial-gradient(circle at 50% 40%,#eaf3ff,#dbe7fb);border-radius:var(--radius);

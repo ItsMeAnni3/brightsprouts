@@ -1,7 +1,7 @@
 // BrightSprouts Academy — service worker.
 // Makes the installed app open instantly and keep working with no internet.
 // Bump CACHE whenever you deploy so users pick up the new version.
-const CACHE = "brightsprouts-v62";
+const CACHE = "brightsprouts-v63";
 
 const PRECACHE = [
   "./",
@@ -103,6 +103,7 @@ const PRECACHE = [
   "./js/email-capture.js",
   "./js/schedule.js",
   "./js/welcome-sprout.js",
+  "./js/hologram.js",
   "./js/sprout-bot.js",
   "./js/install-app.js",
   "./js/logo.js",
