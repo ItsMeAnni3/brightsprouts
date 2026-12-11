@@ -1315,26 +1315,44 @@ footer{background:var(--purple-dark);color:#cfc6ee;text-align:center;padding:20p
 /* ============ The floating hologram (js/hologram.js) ============ */
 /* A transparent layer over the whole page. It can never take a click: pointer-events is off on
    the layer and on the canvas, so whatever is underneath behaves as if this were not here.
-   It sits above the page and the purple bar, but below every dialog, the toast, the install bar
-   and Sprout's chat, so nothing a child needs to read or press is ever underneath it. */
-.holo-layer{position:fixed;inset:0;z-index:90;pointer-events:none;overflow:hidden;contain:strict;
-  opacity:1;transition:opacity .45s ease}
+   The layer sits above the page and the purple bar, but below every dialog, the toast, the
+   install bar and Sprout's chat. Its switch is a different matter: it has to stay pressable, so
+   it sits above the install bar, and js/hologram.js lifts it clear of that bar instead.
+   js/hologram.js will not show anything unless these rules have arrived, so do not rename
+   .holo-toggle or take away its position:fixed. */
+.holo-layer{position:fixed;top:0;right:0;bottom:0;left:0;z-index:90;pointer-events:none;overflow:hidden;
+  contain:strict;opacity:1;transition:opacity .45s ease}
 .holo-canvas{position:absolute;left:0;top:0;display:block;pointer-events:none;will-change:transform}
-/* Fade right down while a child is typing, holding the pointer down to draw or drag, watching a
-   lesson video, or has the writing pen switched on. */
+/* A mouse can be dodged, a finger cannot. Where there is no mouse it is paler all the time, so
+   the words it drifts across stay readable (measured on a phone: at .7 no word under it falls
+   below 3 to 1 against the page; at full strength one word in five did). */
+@media (hover: none){.holo-layer{opacity:.7}}
+/* Fade right down while a child is typing, drawing or dragging, watching a lesson video, has
+   tapped it, or has the writing pen switched on. */
 .holo-layer.holo-dim,body.inkon .holo-layer{opacity:.2}
 /* Its switch: small, bottom left, level with Sprout's chat button on the other side. */
 .holo-toggle{position:fixed;left:16px;left:max(16px, env(safe-area-inset-left));bottom:88px;z-index:940;
   width:44px;height:44px;border-radius:50%;padding:0;border:2px solid #fff;color:#fff;
-  background:linear-gradient(135deg,#2ec4b6,#7c5cbf 58%,#ff6b9d);
+  background:#7c5cbf linear-gradient(135deg,#2ec4b6,#7c5cbf 58%,#ff6b9d);
   box-shadow:0 6px 16px rgba(45,42,74,.28);display:flex;align-items:center;justify-content:center;
   cursor:pointer;transition:transform .12s}
 .holo-toggle:hover{transform:scale(1.08)}
-.holo-toggle:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+/* Three bands, white then dark then white, so the ring shows on the pale page and on the purple
+   footer alike. This is the first stop for the Tab key, so it has to be easy to see. */
+.holo-toggle:focus-visible{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 8px #fff}
 .holo-toggle svg{width:26px;height:26px;display:block}
-.holo-toggle .ht-slash{display:none}
+.holo-toggle .ht-slash,.holo-toggle .ht-cut{display:none}
 .holo-toggle:not(.is-on){background:#fff;color:#8a86a8;border-color:#d9d4ee;box-shadow:0 3px 10px rgba(45,42,74,.16)}
+.holo-toggle:not(.is-on):focus-visible{box-shadow:0 0 0 8px #fff}
+/* Off: the corner struts go, and one bold stroke crosses the cube with a gap cut either side. */
+.holo-toggle:not(.is-on) .ht-strut{display:none}
 .holo-toggle:not(.is-on) .ht-slash{display:block}
+.holo-toggle:not(.is-on) .ht-cut{display:block;stroke:#fff}
+/* Forced colours throws away background pictures, which would leave the switch see-through. */
+@media (forced-colors: active){
+  .holo-toggle,.holo-toggle:not(.is-on){background:ButtonFace;color:ButtonText;border-color:ButtonText}
+  .holo-toggle:not(.is-on) .ht-cut{stroke:ButtonFace}
+}
 @media (prefers-reduced-motion: reduce){.holo-layer,.holo-toggle{transition:none}}
 @media print{.holo-layer,.holo-toggle{display:none!important}}
 

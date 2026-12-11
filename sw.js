@@ -124,8 +124,12 @@ const PRECACHE = [
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    // addAll fails the whole install if any one file 404s, so add them individually
-    await Promise.all(PRECACHE.map((url) => c.add(url).catch(() => {})));
+    // addAll fails the whole install if any one file 404s, so add them individually.
+    // "no-cache" makes the browser check each file with the server instead of trusting its own
+    // copy. Without it a host that lets css and js be kept for a week (see .htaccess) would fill
+    // this new cache with last week's files, and bumping CACHE would not deliver the deploy.
+    // An unchanged file still costs only a tiny "not modified" answer.
+    await Promise.all(PRECACHE.map((url) => c.add(new Request(url, { cache: "no-cache" })).catch(() => {})));
     self.skipWaiting();
   })());
 });

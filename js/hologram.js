@@ -11,13 +11,18 @@
 //   * It never takes a click. The layer is pointer-events:none, so every button, link and drawing
 //     surface underneath works exactly as if it were not there.
 //   * It is see-through, and it gets out of the way: it dodges the mouse, and it fades right down
-//     while a child is typing, writing with the pen, dragging something or watching a lesson video.
+//     while a child is typing, writing or drawing, dragging something or watching a lesson video.
+//     A finger cannot be dodged, so on touch screens it is paler all the time, and a tap on it
+//     fades it right down for a few seconds.
 //   * One small button switches it off, and the choice is remembered (localStorage "bs_holo").
-//   * Anyone whose device asks for reduced motion does not get it unless they switch it on
-//     themselves, and then it is a still picture parked in a corner.
-//   * It never flashes. The shimmer stays within a few percent of brightness.
-//   * It stops drawing when the tab is hidden, and it lowers its own quality on slow devices.
-//   * It does not print.
+//   * Anyone whose device asks for reduced motion, forced colours or more contrast does not get it
+//     unless they switch it on themselves. With reduced motion it is then a still picture parked
+//     in a corner.
+//   * It never flashes. The shimmer stays within a few percent of brightness, and every change
+//     of state, including a change of quality, is a fade.
+//   * It paints about thirty times a second, not on every screen refresh, stops when the tab is
+//     hidden, and lowers its own quality on a device that cannot keep up.
+//   * It does not print, and it does not appear at all if its stylesheet has not arrived.
 //
 // To remove it entirely: delete this file's <script> tag from index.html and its line in sw.js.
 //
@@ -84,7 +89,8 @@
     return PAL[n < 0 ? 0 : (n >= PALN ? PALN - 1 : n)];
   }
 
-  // Per-frame scratch space, made once so a frame allocates nothing.
+  // Per-frame scratch space, made once. A frame still makes a handful of small things (the
+  // gradients that move, a few colour strings), but none of the arrays.
   var PX = new Float32Array(16), PY = new Float32Array(16), PZ = new Float32Array(16);
   var PS = new Float32Array(16), PW = new Float32Array(16);
   var EZ = new Float32Array(32), EORD = [], FZ = new Float32Array(24), FORD = [];
@@ -103,21 +109,20 @@
   function setCam(yaw, pitch) {
     cam.cy = Math.cos(yaw); cam.sy = Math.sin(yaw); cam.cp = Math.cos(pitch); cam.sp = Math.sin(pitch);
   }
-  // A 4D point to the screen. First the 4D eye flattens it to 3D exactly the way an ordinary eye
-  // flattens 3D to 2D: things further away along w get smaller. That is the whole trick behind the
-  // small cube inside the big one. They are the same size. One is just further off in w.
-  function project(v) {
-    var k4 = D4 / (D4 - v[3]);
-    setCam(0, 0.34);
-    var o = to2d(v[0] * k4, v[1] * k4, v[2] * k4, { x: 0, y: 0, s: 1, z: 0 });
-    return { x: o.x, y: o.y, s: o.s * k4 };
-  }
 
+  // Where the two turns that involve w have got to at time t. The first goes all the way round
+  // and is the famous one: the small cube slides out sideways through a wall of the big one,
+  // grows, and becomes the big one. The second only rocks a little, at a different speed, so the
+  // dance does not come round again for about ten minutes.
+  function turnXW(t) { return t * 0.34; }
+  function turnYW(t) { return 0.30 * Math.sin(t * 0.23); }
+
+  // Every corner to the screen. Each is turned in 4D, then the 4D eye flattens it to 3D exactly
+  // the way an ordinary eye flattens 3D to 2D: things further away along w get smaller. That is
+  // the whole trick behind the small cube inside the big one. They are the same size. One is
+  // just further off in w.
   function placeTesseract(t, yaw, pitch) {
-    // Two turns that involve w. The first goes all the way round and is the famous one: the small
-    // cube slides out sideways through a wall of the big one, grows, and becomes the big one. The
-    // second only rocks a little, at a speed with no common beat, so the dance never quite repeats.
-    var a1 = t * 0.34, a2 = 0.30 * Math.sin(t * 0.23);
+    var a1 = turnXW(t), a2 = turnYW(t);
     var c1 = Math.cos(a1), s1 = Math.sin(a1), c2 = Math.cos(a2), s2 = Math.sin(a2);
     var i, v, x, y, z, w, n, k4;
     setCam(yaw, pitch);
@@ -185,20 +190,21 @@
     }
     if (close) ctx.closePath();
   }
-  function drawLeaf(ctx, L, fill, q) {
+  function drawLeaf(ctx, L, fill, w1) {
     var keep = ctx.globalAlpha, i;
     tracePoly(ctx, L.outline, true);
-    ctx.globalAlpha = keep * 0.8; ctx.fillStyle = fill; ctx.fill(); ctx.globalAlpha = keep;
+    // the blade is tinted glass, not paint: a word under it can still be made out
+    ctx.globalAlpha = keep * 0.62; ctx.fillStyle = fill; ctx.fill(); ctx.globalAlpha = keep;
     ctx.lineWidth = 2.4; ctx.strokeStyle = "#0a7d54"; ctx.stroke();        // a dark rim, for white pages
     ctx.lineWidth = 0.9; ctx.strokeStyle = "#dcfff0"; ctx.stroke();        // and a lit one inside it
-    if (q > 0) {
-      ctx.globalAlpha = keep * 0.85; ctx.lineWidth = 0.9; ctx.strokeStyle = "#eafff5";
+    if (w1 > 0) {
+      ctx.globalAlpha = keep * 0.85 * w1; ctx.lineWidth = 0.9; ctx.strokeStyle = "#eafff5";
       for (i = 0; i < L.veins.length; i++) { tracePoly(ctx, L.veins[i], false); ctx.stroke(); }
       ctx.globalAlpha = keep;
     }
   }
   function drawSprout(ctx, t, o, alpha) {
-    var q = o.quality | 0, i, x0, y0, g;
+    var w1 = o.w1, i, x0, y0, g;
     var sway = o.still ? 0.3 : 0.5 * Math.sin(t * 0.55);
     var keepCy = cam.cy, keepSy = cam.sy;
     // its own turn on top of a share of the camera's, so it does not simply ride along with the cage
@@ -207,11 +213,12 @@
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.lineJoin = "round"; ctx.lineCap = "round";
-    if (q > 0) {
+    if (w1 > 0) {
       // a pool of light around it, so it reads as lit from inside
       to2d(0, SPROUT_Y + 0.4, 0, pt);
       g = ctx.createRadialGradient(pt.x, pt.y, 1, pt.x, pt.y, 44);
-      g.addColorStop(0, "rgba(170,255,220,.55)"); g.addColorStop(1, "rgba(170,255,220,0)");
+      g.addColorStop(0, "rgba(170,255,220,.42)"); g.addColorStop(1, "rgba(170,255,220,0)");
+      ctx.globalAlpha = alpha * w1;
       ctx.fillStyle = g; ctx.fillRect(pt.x - 44, pt.y - 44, 88, 88);
       // the ring it stands on
       ctx.beginPath();
@@ -220,7 +227,7 @@
         if (i) ctx.lineTo(pt.x, pt.y); else ctx.moveTo(pt.x, pt.y);
       }
       ctx.closePath();
-      ctx.globalAlpha = alpha * 0.8; ctx.lineWidth = 1.2; ctx.strokeStyle = "#19c9b0"; ctx.stroke();
+      ctx.globalAlpha = alpha * 0.8 * w1; ctx.lineWidth = 1.2; ctx.strokeStyle = "#19c9b0"; ctx.stroke();
       ctx.globalAlpha = alpha;
     }
     // stem
@@ -233,11 +240,11 @@
     // Whichever leaf is turned away goes down first. Each leaf keeps its own colour whatever the
     // order, otherwise the two would swap shades the instant the seedling turns past centre.
     if (cam.sy > 0) {
-      drawLeaf(ctx, LEAF_R, "#2bcf80", q);
-      drawLeaf(ctx, LEAF_L, "#56e89a", q);
+      drawLeaf(ctx, LEAF_R, "#2bcf80", w1);
+      drawLeaf(ctx, LEAF_L, "#56e89a", w1);
     } else {
-      drawLeaf(ctx, LEAF_L, "#56e89a", q);
-      drawLeaf(ctx, LEAF_R, "#2bcf80", q);
+      drawLeaf(ctx, LEAF_L, "#56e89a", w1);
+      drawLeaf(ctx, LEAF_R, "#2bcf80", w1);
     }
     ctx.restore();
     cam.cy = keepCy; cam.sy = keepSy;
@@ -255,10 +262,21 @@
         tw: rnd() * TAU, sz: 0.7 + rnd() * 1.1, c: rnd() });
     }
   })();
+  // How strongly mote number i shows. The cheapest picture has eight; the middle one adds eight
+  // more; the best adds six on top. The rest only come out when someone is close (e).
+  function moteShare(i, w1, w2, e) {
+    if (i < 8) return 1;
+    if (i < 16) return w1;
+    if (i < 22) return w1 * (e + (1 - e) * w2);
+    if (i < 24) return w1 * e;
+    return w2 * e;
+  }
   function drawMotes(ctx, t, o, alpha) {
-    var q = o.quality | 0, n = q === 0 ? 8 : (q === 1 ? 16 : 22), extra = q === 0 ? 0 : 8;
-    var i, m, life, a, y, r, tw, sz, al;
-    for (i = 0; i < n + extra; i++) {
+    var w1 = o.w1, w2 = o.w2;
+    var i, m, life, a, y, r, tw, sz, al, share;
+    for (i = 0; i < MOTES.length; i++) {
+      share = moteShare(i, w1, w2, o.energy);
+      if (share <= 0) continue;
       m = MOTES[i];
       life = (m.y0 + t * m.v) % 1;
       a = m.a + t * m.w;
@@ -266,7 +284,7 @@
       r = m.r * (0.35 + 0.65 * life);             // the beam widens as it rises
       to2d(Math.cos(a) * r, y, Math.sin(a) * r, pt);
       tw = o.still ? 0.8 : 0.6 + 0.4 * Math.sin(t * 1.7 + m.tw);
-      al = alpha * tw * Math.sin(Math.PI * life) * (i < n ? 1 : o.energy);
+      al = alpha * tw * Math.sin(Math.PI * life) * share;
       if (al < 0.02) continue;
       sz = m.sz * pt.s * (1 + 0.5 * o.energy);
       ctx.globalAlpha = al;
@@ -274,8 +292,8 @@
       ctx.beginPath(); ctx.arc(pt.x, pt.y, sz * 1.5, 0, TAU); ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.beginPath(); ctx.arc(pt.x, pt.y, sz * 0.7, 0, TAU); ctx.fill();
-      if (q > 0 && pt.z > 0.2) {                  // near ones grow a four point glint, gradually
-        ctx.globalAlpha = al * Math.min(1, (pt.z - 0.2) / 0.8);
+      if (w1 > 0 && pt.z > 0.2) {                 // near ones grow a four point glint, gradually
+        ctx.globalAlpha = al * w1 * Math.min(1, (pt.z - 0.2) / 0.8);
         ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 0.8;
         ctx.beginPath();
         ctx.moveTo(pt.x - sz * 3.2, pt.y); ctx.lineTo(pt.x + sz * 3.2, pt.y);
@@ -297,13 +315,15 @@
     { x: -1.80, y: 2.05, z: -1.0, s: 2.0, p: 5.2, c: "#3aa8ff" }
   ];
   function drawStars(ctx, t, o, alpha) {
-    var n = (o.quality | 0) === 0 ? 3 : STARS.length, i, st, r, k;
-    for (i = 0; i < n; i++) {
+    var i, st, r, k, share;
+    for (i = 0; i < STARS.length; i++) {
+      share = i < 3 ? 1 : o.w1;                   // the cheapest picture keeps three of the six
+      if (share <= 0) continue;
       st = STARS[i];
       to2d(st.x, st.y, st.z, pt);
       k = o.still ? 0.85 : 0.62 + 0.38 * Math.sin(t * 0.9 + st.p);
       r = st.s * pt.s * k * (1 + 0.25 * o.energy);
-      ctx.globalAlpha = alpha * (0.45 + 0.5 * k);
+      ctx.globalAlpha = alpha * (0.45 + 0.5 * k) * share;
       ctx.fillStyle = st.c;
       ctx.beginPath();
       ctx.moveTo(pt.x, pt.y - r * 2); ctx.quadraticCurveTo(pt.x, pt.y, pt.x + r * 2, pt.y);
@@ -318,15 +338,26 @@
   // ---------- the projector ----------
   var LIGHTS = ["#ff6b9d", "#ffd166", "#6bcb77"];
   function ellipse(ctx, x, y, rx, ry) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); }
+  // The puck's two gradients never change, so each canvas makes them once and keeps them.
+  function puckTop(ctx) {
+    var g = ctx.createLinearGradient(CX - 31, 0, CX + 31, 0);
+    g.addColorStop(0, "#6a4fc0"); g.addColorStop(0.5, "#9a7ff0"); g.addColorStop(1, "#5b3fa8");
+    return g;
+  }
+  function puckLens(ctx) {
+    var g = ctx.createRadialGradient(CX, BASE_Y - 2, 0, CX, BASE_Y - 2, 15);
+    g.addColorStop(0, "rgba(255,255,255,.98)"); g.addColorStop(0.45, "rgba(150,240,255,.9)"); g.addColorStop(1, "rgba(60,200,255,0)");
+    return g;
+  }
   function drawProjector(ctx, t, o, alpha) {
-    var e = o.energy, i, f, g;
+    var e = o.energy, i, f;
     ctx.save();
     ctx.globalAlpha = alpha;
     // rings of light lifting off the lens
-    if (!o.still && o.quality > 0) {
+    if (!o.still && o.w1 > 0) {
       for (i = 0; i < 3; i++) {
         f = (t * 0.33 + i / 3) % 1;
-        ctx.globalAlpha = alpha * (1 - f) * (1 - f) * 0.55 * Math.min(1, f * 8);
+        ctx.globalAlpha = alpha * o.w1 * (1 - f) * (1 - f) * 0.55 * Math.min(1, f * 8);
         ctx.lineWidth = 1.4; ctx.strokeStyle = "#35c8f0";
         ellipse(ctx, CX, BASE_Y - 6 - f * 46, 18 + f * 30, 4.5 + f * 7); ctx.stroke();
       }
@@ -336,16 +367,28 @@
     ctx.fillStyle = "rgba(45,42,74,.20)"; ellipse(ctx, CX, BASE_Y + 9, 36, 7); ctx.fill();     // its shadow
     ctx.fillStyle = "#3a2c78"; ellipse(ctx, CX, BASE_Y + 4, 31, 8.5); ctx.fill();
     ctx.fillRect(CX - 31, BASE_Y - 1, 62, 5);
-    g = ctx.createLinearGradient(CX - 31, 0, CX + 31, 0);
-    g.addColorStop(0, "#6a4fc0"); g.addColorStop(0.5, "#9a7ff0"); g.addColorStop(1, "#5b3fa8");
-    ctx.fillStyle = g; ellipse(ctx, CX, BASE_Y - 1, 31, 8.5); ctx.fill();
+    ctx.fillStyle = ctx.__holoTop || (ctx.__holoTop = puckTop(ctx));
+    ellipse(ctx, CX, BASE_Y - 1, 31, 8.5); ctx.fill();
+    // The puck is the one solid thing here, and a solid thing hides the word it is over. So thin
+    // the whole finished body in one go, which keeps it even: tinted glass, not a lid. One path
+    // made of all three shapes, so no part is thinned twice.
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.globalAlpha = 0.36 * alpha;
+    ctx.fillStyle = "#000";
+    ctx.beginPath();
+    ctx.ellipse(CX, BASE_Y + 4, 31, 8.5, 0, 0, TAU);
+    ctx.rect(CX - 31, BASE_Y - 1, 62, 5);
+    ctx.moveTo(CX + 31, BASE_Y - 1);
+    ctx.ellipse(CX, BASE_Y - 1, 31, 8.5, 0, 0, TAU);
+    ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+    // its light goes on afterwards, at full strength
     ctx.lineWidth = 1.6; ctx.strokeStyle = "#35d6f5";
     ctx.globalAlpha = alpha * (0.75 + 0.25 * e);
     ellipse(ctx, CX, BASE_Y - 1, 24, 6.2); ctx.stroke();
-    ctx.globalAlpha = alpha;
-    g = ctx.createRadialGradient(CX, BASE_Y - 2, 0, CX, BASE_Y - 2, 15);
-    g.addColorStop(0, "rgba(255,255,255,.98)"); g.addColorStop(0.45, "rgba(150,240,255,.9)"); g.addColorStop(1, "rgba(60,200,255,0)");
-    ctx.fillStyle = g; ellipse(ctx, CX, BASE_Y - 2, 15, 4.2); ctx.fill();
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.fillStyle = ctx.__holoLens || (ctx.__holoLens = puckLens(ctx));
+    ellipse(ctx, CX, BASE_Y - 2, 15, 4.2); ctx.fill();
     // three little status lights on the front of the puck, in the site's pink, yellow and green
     for (i = 0; i < 3; i++) {
       ctx.globalAlpha = alpha * (o.still ? 1 : 0.72 + 0.28 * Math.sin(t * 1.1 + i * 2.1));
@@ -370,15 +413,22 @@
   }
 
   // ---------- one frame ----------
+  var OO = { w1: 1, w2: 1, still: false, energy: 0 };   // handed to the helpers; reused every frame
   function draw(ctx, t, o) {
     o = o || {};
     var boot = o.boot === undefined ? 1 : +o.boot;
     if (!(boot > 0)) return;
     if (boot > 1) boot = 1;
-    var q = o.quality === undefined ? 2 : (o.quality | 0);
+    // Quality runs from 0 (cheapest) to 2 (everything). It may be a fraction: the controller
+    // slides it from one whole number to the next so a change is a fade, never a jump. w1 is how
+    // much of the middle tier's extras to show, w2 how much of the top tier's.
+    var q = o.quality === undefined ? 2 : +o.quality;
+    if (!(q > 0)) q = 0; else if (q > 2) q = 2;
+    var w1 = q < 1 ? q : 1, w2 = q > 1 ? q - 1 : 0;
     var still = !!o.still, e = Math.max(0, Math.min(1, +o.energy || 0));
     var tiltX = Math.max(-1, Math.min(1, +o.tiltX || 0)), tiltY = Math.max(-1, Math.min(1, +o.tiltY || 0));
-    var oo = { quality: q, still: still, energy: e };
+    var oo = OO;
+    oo.w1 = w1; oo.w2 = w2; oo.still = still; oo.energy = e;
     var i, k, ed, a, b, w, z, depth, col, f, g;
 
     // A breath of shimmer, a few percent at most, slow enough that no frame differs visibly from
@@ -411,20 +461,21 @@
     drawBeam(ctx, body, e);
 
     // 3. the tesseract. The camera sways a little on its own so the shape has depth, and leans
-    //    toward the viewer's pointer for parallax. It never swings far: seen nearly straight on is
-    //    how the cube inside the cube is easiest to recognise.
-    var yaw = (still ? 0.30 : 0.40 * Math.sin(t * 0.19)) + tiltX * 0.5;
-    var pitch = 0.30 + (still ? 0 : 0.05 * Math.sin(t * 0.13)) + tiltY * 0.3;
+    //    a little toward the viewer's pointer for parallax. It never swings far (about 34 degrees
+    //    at the very most): seen nearly straight on is how the cube inside the cube is easiest
+    //    to recognise, and it keeps the cage in step with the projector, which does not tilt.
+    var yaw = (still ? 0.30 : 0.40 * Math.sin(t * 0.19)) + tiltX * 0.2;
+    var pitch = 0.30 + (still ? 0 : 0.05 * Math.sin(t * 0.13)) + tiltY * 0.12;
     placeTesseract(t, yaw, pitch);
 
     // faces first, as the faintest panes of coloured glass
-    if (q === 2) {
+    if (w2 > 0) {
       for (k = 0; k < 24; k++) {
         f = FACES[FORD[k]];
         // which colour a pane shows depends on where it sits in w and on which pane it is, and
         // it changes only as the shape turns, never on a timer
         w = (PW[f[0]] + PW[f[1]] + PW[f[2]] + PW[f[3]]) * 0.25;
-        ctx.globalAlpha = body * 0.07;
+        ctx.globalAlpha = body * 0.07 * w2;
         ctx.fillStyle = FOIL[(Math.floor((w * 0.5 + 0.5) * 5.999) + FORD[k]) % 6];
         ctx.beginPath(); ctx.moveTo(PX[f[0]], PY[f[0]]); ctx.lineTo(PX[f[1]], PY[f[1]]);
         ctx.lineTo(PX[f[2]], PY[f[2]]); ctx.lineTo(PX[f[3]], PY[f[3]]); ctx.closePath(); ctx.fill();
@@ -443,14 +494,14 @@
       col = hue(w);
       var near = 0.45 + 0.55 * Math.min(1, (depth - 0.6) / 1.1);
       ctx.beginPath(); ctx.moveTo(PX[a], PY[a]); ctx.lineTo(PX[b], PY[b]);
-      if (q > 0) {                                       // soft outer glow
-        ctx.globalAlpha = body * 0.20 * near; ctx.strokeStyle = col; ctx.lineWidth = 5.5 * depth; ctx.stroke();
+      if (w1 > 0) {                                      // soft outer glow
+        ctx.globalAlpha = body * 0.20 * near * w1; ctx.strokeStyle = col; ctx.lineWidth = 5.5 * depth; ctx.stroke();
       }
       // a dark companion under every line: the reason it survives a white background
       ctx.globalAlpha = body * 0.42 * near; ctx.strokeStyle = "#241a5e"; ctx.lineWidth = 2.6 * depth; ctx.stroke();
       ctx.globalAlpha = body * (0.55 + 0.45 * near); ctx.strokeStyle = col; ctx.lineWidth = 1.7 * depth; ctx.stroke();
-      if (q > 0) {                                       // the lit core
-        ctx.globalAlpha = body * (0.35 + 0.35 * near + 0.2 * e); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 0.55 * depth; ctx.stroke();
+      if (w1 > 0) {                                      // the lit core
+        ctx.globalAlpha = body * (0.35 + 0.35 * near + 0.2 * e) * w1; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 0.55 * depth; ctx.stroke();
       }
     }
     if (!sproutDone) drawSprout(ctx, t, oo, body);
@@ -458,14 +509,14 @@
     // When someone comes close, light starts running along the wires. Each bead fades in at one
     // corner and out at the next, and the whole effect scales with the excitement, so it arrives
     // and leaves as gently as the excitement does.
-    if (e > 0.02 && q > 0 && !still) {
+    if (e > 0.02 && w1 > 0 && !still) {
       ctx.fillStyle = "#ffffff";
       for (k = 0; k < 32; k++) {
         ed = EDGES[k]; a = ed[0]; b = ed[1];
         f = (t * 0.45 + k * 0.618) % 1;
         depth = PS[a] + (PS[b] - PS[a]) * f;
         depth = depth < 0.6 ? 0.6 : (depth > 2.2 ? 2.2 : depth);
-        ctx.globalAlpha = body * e * 0.9 * Math.sin(Math.PI * f);
+        ctx.globalAlpha = body * e * 0.9 * w1 * Math.sin(Math.PI * f);
         ctx.beginPath(); ctx.arc(PX[a] + (PX[b] - PX[a]) * f, PY[a] + (PY[b] - PY[a]) * f, 1.25 * depth, 0, TAU); ctx.fill();
       }
     }
@@ -488,10 +539,10 @@
     // 5. scan lines: thin gaps cut out of everything so far, so the page shows through them.
     //    They crawl upward slowly. Cutting (not painting) is what keeps it a hologram and not a
     //    picture with stripes on it.
-    if (q > 0) {
-      var gap = q === 2 ? 3 : 4, off = still ? 0 : (t * 9) % gap;
+    if (w1 > 0) {
+      var gap = 3, off = still ? 0 : (t * 9) % gap;
       ctx.globalCompositeOperation = "destination-out";
-      ctx.globalAlpha = 0.20;
+      ctx.globalAlpha = 0.20 * w1;
       ctx.fillStyle = "#000";
       for (var y = 20 - off; y < BASE_Y - 8; y += gap) ctx.fillRect(14, y, 212, 0.9);
       // 6. a soft band of extra light sweeping up through it, and a slanted sheen like foil
@@ -501,14 +552,14 @@
         var ph = (t * 0.13) % 1, sy = BASE_Y - 10 - ph * (BASE_Y - 20);
         g = ctx.createLinearGradient(0, sy - 16, 0, sy + 16);
         g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(210,250,255," + (0.30 + 0.15 * e) + ")"); g.addColorStop(1, "rgba(255,255,255,0)");
-        ctx.globalAlpha = body * Math.sin(Math.PI * ph); ctx.fillStyle = g; ctx.fillRect(0, sy - 16, 240, 32);
+        ctx.globalAlpha = body * w1 * Math.sin(Math.PI * ph); ctx.fillStyle = g; ctx.fillRect(0, sy - 16, 240, 32);
       }
-      if (q === 2) {
+      if (w2 > 0) {
         var sx = still ? 120 : -80 + ((t * 26) % 400);     // off the box at both ends of its run
         g = ctx.createLinearGradient(sx - 40, 0, sx + 40, 60);
         g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.45, "rgba(255,214,246," + (0.16 + 0.12 * e) + ")");
         g.addColorStop(0.55, "rgba(190,255,250," + (0.16 + 0.12 * e) + ")"); g.addColorStop(1, "rgba(255,255,255,0)");
-        ctx.globalAlpha = body; ctx.fillStyle = g; ctx.fillRect(0, 0, 240, BASE_Y - 6);
+        ctx.globalAlpha = body * w2; ctx.fillStyle = g; ctx.fillRect(0, 0, 240, BASE_Y - 6);
       }
       ctx.globalCompositeOperation = "source-over";
     }
@@ -532,7 +583,18 @@
 
   var Art = {
     draw: draw,
-    _test: { VERTS: VERTS, EDGES: EDGES, FACES: FACES, rot4: rot4, project: project }
+    // For audit_holo.html. corners() runs the very code the drawing uses and hands back where it
+    // put each corner, so the audit can check the picture itself against its own 4D arithmetic.
+    _test: {
+      VERTS: VERTS, EDGES: EDGES, FACES: FACES, rot4: rot4,
+      D4: D4, D3: D3, K: K, CX: CX, CY: CY, turnXW: turnXW, turnYW: turnYW,
+      corners: function (t, yaw, pitch) {
+        placeTesseract(t, yaw, pitch);
+        var out = [], i;
+        for (i = 0; i < 16; i++) out.push({ x: PX[i], y: PY[i], z: PZ[i], s: PS[i], w: PW[i] });
+        return out;
+      }
+    }
   };
 
   // ==================== 2. Floating it around the screen ====================
@@ -544,14 +606,21 @@
   var W = 240, H = 300;             // the art's own drawing space
   var doc = document;
 
-  var layer = null, canvas = null, ctx = null, btn = null, mq = null;
+  var layer = null, canvas = null, ctx = null, btn = null;
+  var mqMotion = null, mqForced = null, mqContrast = null;
+  var downs = {};                   // which fingers, pens and mouse buttons are down right now
 
   var S = {
     on: false,                      // what the family chose
+    choice: null,                   // the same choice kept in memory, for a browser that refuses storage
     mounted: false,
-    reduce: false,                  // the device asked for reduced motion
+    reduce: false,                  // the device asked for reduced motion: a still picture, if any
+    plain: false,                   // reduced motion, forced colours or more contrast: off until invited
+    dead: false,                    // its stylesheet is not here, so it stays away for this visit
+    broken: false,                  // drawing failed: off until someone presses the switch again
     boot: 0, bootDir: 1,            // 0 = not there, 1 = fully materialised
-    clock: 0, last: 0, raf: 0,      // art time (only runs while visible), previous timestamp, frame handle
+    clock: 0, last: 0,              // art time (only runs while visible), previous frame's timestamp
+    raf: 0, timer: 0, waited: 0,    // the frame asked for, the wait before asking, how long that wait was
     cw: W, ch: H,                   // size on screen, in CSS pixels
     vw: 0, vh: 0,
     bx0: 0, by0: 0, bx1: 0, by1: 0, // where its top left corner is allowed to drift
@@ -560,21 +629,31 @@
     sx: 0, sy: 0,                   // where it actually is on screen (drift + dodge, kept in view)
     px: 0, py: 0, hasPointer: false,
     tiltX: 0, tiltY: 0, energy: 0,
-    typing: false, holding: false, holdTimer: 0, releaseTimer: 0, video: null,
-    quality: 2, slowFrames: 0, frames: 0, every: 1,
-    hold: null,                     // audit_holo.html sets this to {x, y} to pin it somewhere
-    broken: false
+    // the reasons to fade right down, and the one flag that sums them up
+    typing: false, holding: false, stroke: false, video: false, ghost: false, dim: false,
+    ink: false,                     // the writing pen is on (the stylesheet does that fade by itself)
+    covered: false,                 // something else has the whole screen, such as a video
+    down: 0, holdTimer: 0, releaseTimer: 0, ghostTimer: 0, watch: 0,
+    // keeping up: the quality asked for, the quality showing (it slides), half speed, and the tally
+    quality: 2, shown: 2, slow: false, lag: 1, rest: 0, good: 0, climbAfter: 45, frames: 0,
+    hold: null                      // audit_holo.html sets this to {x, y} to pin it somewhere
   };
   var opts = { tiltX: 0, tiltY: 0, energy: 0, quality: 2, still: false, boot: 1 };
 
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function readPref() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function writePref(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
+  function pref() { var p = readPref(); return p === null ? S.choice : p; }
+
+  // Should it be showing? Never chosen means yes, unless the device asked for less motion, forced
+  // colours or more contrast. Then it waits to be invited.
+  function wantOn(p, plain) { return p === "1" || (p !== "0" && !plain); }
 
   // ---------- where it drifts ----------
-  // Two slow sine waves of different lengths, so the path never quite repeats. The sideways one is
-  // bent so the hologram lingers near the edges of the screen and crosses the middle, where the
-  // lesson text is, without loitering. A small bob on top is what makes it read as hovering.
+  // Two slow sine waves of different lengths, so it is about an hour and a half before it traces
+  // the same path again. The sideways one is bent so the hologram lingers near the edges of the
+  // screen and crosses the middle, where the lesson text is, without loitering. A small bob on
+  // top is what makes it read as hovering.
   function driftAt(t, out) {
     var a = Math.sin(t * (TAU / 97) + 0.6);
     var b = Math.sin(t * (TAU / 61) - 0.7);
@@ -587,34 +666,43 @@
   var target = { x: 0, y: 0 };
 
   // ---------- size and bounds ----------
+  // Returns true when the canvas had to be resized. Resizing wipes a canvas, so whoever called
+  // must paint again before the browser shows the next frame.
   function measure() {
-    var de = doc.documentElement;
+    var de = doc.documentElement, wiped = false;
     S.vw = de.clientWidth || window.innerWidth;
     S.vh = window.innerHeight || de.clientHeight;
-    var s = clamp(Math.min(S.vw, S.vh) * 0.27, 124, 224);
+    // The purple bar is sticky, so its height is room the hologram does not have. On a phone the
+    // menu wraps and the bar gets tall; on a phone held sideways it can be most of the screen.
+    var barH = 0, bar = doc.querySelector(".topbar");
+    if (bar && bar.getBoundingClientRect) barH = bar.getBoundingClientRect().height;
+    var s = clamp(Math.min(S.vw, S.vh) * 0.27, 96, 224);
+    // never taller than the room under the bar, down to a size where it is still recognisable
+    s = Math.min(s, Math.max(72, (S.vh - Math.min(barH, S.vh * 0.6) - 16) * W / H));
     S.cw = Math.round(s);
     S.ch = Math.round(s * H / W);
     if (canvas) {
       var dpr = Math.min(window.devicePixelRatio || 1, 2);   // past 2 the extra pixels cost a lot and show nothing
       var pw = Math.round(S.cw * dpr), ph = Math.round(S.ch * dpr);
-      if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+      if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; wiped = true; }
       canvas.style.width = S.cw + "px";
       canvas.style.height = S.ch + "px";
     }
-    // Stay below the purple bar. It is sticky, so its bottom edge is always its height; on a phone
-    // the menu wraps and the bar gets tall, so never let it claim more than 40% of the screen.
-    var top = 8, bar = doc.querySelector(".topbar");
-    if (bar && bar.getBoundingClientRect) top = clamp(bar.getBoundingClientRect().height + 6, 8, S.vh * 0.4);
+    // Stay below the bar, but never let it claim more than 40% of the screen.
+    var top = clamp(barH + 6, 8, S.vh * 0.4);
     S.bx0 = 8;
     S.bx1 = Math.max(S.bx0, S.vw - S.cw - 8);
     S.by0 = top;
     S.by1 = Math.max(S.by0, S.vh - S.ch - 8);
+    return wiped;
   }
 
   // The still version sits in the bottom left corner, just above its own switch.
   function parkedSpot(out) {
+    var y = S.vh - S.ch - 140;
+    if (btn && btn.getBoundingClientRect) y = Math.min(y, btn.getBoundingClientRect().top - S.ch - 8);
     out.x = 10;
-    out.y = Math.max(S.by0, S.vh - S.ch - 140);
+    out.y = Math.max(Math.min(S.by0, S.vh - S.ch - 4), y);
     return out;
   }
 
@@ -623,17 +711,23 @@
     if (!ctx || S.broken) return;
     var k = canvas.width / W;
     opts.tiltX = S.tiltX; opts.tiltY = S.tiltY; opts.energy = S.energy;
-    opts.quality = S.quality; opts.still = S.reduce; opts.boot = S.boot;
+    opts.quality = S.shown; opts.still = S.reduce; opts.boot = S.boot;
     try {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(k, 0, 0, k, 0, 0);
       Art.draw(ctx, S.clock, opts);
     } catch (e) {
-      // Decoration must never be the reason a lesson page stops working.
-      S.broken = true;
-      unmount();
+      fail();
     }
+  }
+  // Decoration must never be the reason a lesson page stops working. If it cannot draw, take it
+  // off the page and show the switch as off, which is the truth. Pressing the switch tries again.
+  function fail() {
+    S.broken = true;
+    S.on = false;
+    unmount();
+    paintButton();
   }
   function place() {
     if (canvas) canvas.style.transform = "translate3d(" + S.sx.toFixed(1) + "px," + S.sy.toFixed(1) + "px,0)";
@@ -642,11 +736,14 @@
   // ---------- one step of time ----------
   function step(dt) {
     S.clock += dt;
-    S.frames++;
 
     // materialise, or fade back into the projector when switched off
     if (S.bootDir > 0) S.boot = Math.min(1, S.boot + dt / 1.6);
     else S.boot = Math.max(0, S.boot - dt / 0.5);
+
+    // a change of quality slides over about a second, so it is a fade and never a jump
+    if (S.shown < S.quality) S.shown = Math.min(S.quality, S.shown + dt);
+    else if (S.shown > S.quality) S.shown = Math.max(S.quality, S.shown - dt);
 
     // the drift, eased so that a resize or a phone's address bar sliding away cannot make it jump
     if (S.hold) { target.x = S.hold.x; target.y = S.hold.y; }      // audits pin it in place
@@ -697,49 +794,101 @@
     var lean = 1 - Math.exp(-dt * 3);
     S.tiltX += (tx - S.tiltX) * lean;
     S.tiltY += (ty - S.tiltY) * lean;
+  }
 
-    // a lesson video that was removed from the page while playing never says "pause"
-    if (S.video && (S.frames % 30 === 0) && (!S.video.isConnected || S.video.paused || S.video.ended)) {
-      S.video = null; paintDim();
+  // ---------- is this device keeping up? ----------
+  // A calm frame is asked for on a timer, so it has a known pace: the wait, plus at most one
+  // refresh of the screen. `lag` is a slow running average of how late those frames really come,
+  // where 1 means on time. Past 1.4 the device is not coping, so ask the art for less, one step at
+  // a time, and as the last step paint half as often. After a long healthy stretch try one step
+  // back up, and wait twice as long before each further try so a slow device is not pestered.
+  // Judging the wait and not the raw frame time is what keeps a screen that refreshes 30 times a
+  // second, which is perfectly healthy, from being mistaken for a slow one.
+  // After every change, and when it first appears, it rests for a couple of seconds before
+  // judging again: the page is still settling, and a step down is cross-faded, so its saving has
+  // not arrived yet. Without the rest one slow spell would knock it down three steps in a row.
+  function judge(ms) {
+    var wait = S.waited;
+    S.waited = 0;
+    if (!wait) return;                            // lively frames have no set pace to be judged against
+    if (S.rest > 0) { S.rest -= ms / 1000; return; }
+    var r = ms / (wait + 8);
+    S.lag += ((r > 4 ? 4 : r) - S.lag) * 0.03;    // one long hitch on its own must not decide anything
+    if (S.lag > 1.4) {
+      S.lag = 1; S.good = 0; S.rest = 2.5;
+      if (S.quality > 0) S.quality--; else S.slow = true;
+    } else if (S.lag < 1.25) {
+      S.good += ms / 1000;
+      if (S.good > S.climbAfter && (S.slow || S.quality < 2)) {
+        S.good = 0; S.lag = 1; S.rest = 2.5;
+        S.climbAfter = Math.min(600, S.climbAfter * 2);
+        if (S.slow) S.slow = false; else S.quality++;
+      }
+    } else {
+      S.good = 0;
     }
   }
 
+  // ---------- the loop ----------
+  // It does not paint on every refresh of the screen. Asking the browser for a frame every time
+  // makes it redo the layout work for everything else that is animating on the page, sixty or a
+  // hundred and twenty times a second, for a shape that turns slowly. So a calm frame waits on a
+  // timer first: about 30 frames a second, or about 15 while it is faded right down or the device
+  // is slow. Only while it is materialising or dodging does it run at the screen's own rate, and
+  // only on a device that has kept up so far.
+  function lively() { return S.boot < 1 || S.energy > 0.03 || Math.abs(S.vx) + Math.abs(S.vy) > 12; }
+  function ask() {
+    S.timer = 0;
+    if (S.mounted && !S.raf && !doc.hidden && !S.covered) S.raf = requestAnimationFrame(frame);
+  }
+  function next() {
+    if (!S.mounted || S.raf || S.timer) return;
+    var wait = 26;
+    if (S.slow || S.dim || S.ink) wait = 58;
+    else if (S.quality === 2 && lively()) wait = 0;
+    if (!wait) { S.raf = requestAnimationFrame(frame); return; }
+    S.waited = wait;
+    // count the wait from when this frame began, so a slow paint does not stretch the pace
+    var spent = performance.now() - S.last;
+    S.timer = setTimeout(ask, Math.max(4, wait - (spent > 0 ? spent : 0)));
+  }
   function frame(now) {
     S.raf = 0;
     if (!S.mounted) return;
-    var dt = (now - S.last) / 1000;
+    var ms = now - S.last;
     S.last = now;
-    if (!(dt > 0)) dt = 0.016;
-    // A slow frame is a sign the device is struggling. After two seconds of them, ask the art for
-    // less; if it is already at its cheapest, paint every other frame instead. Never climb back up,
-    // so it cannot flip-flop.
-    if (S.frames > 90) {
-      if (dt > 0.026) S.slowFrames++; else if (S.slowFrames > 0) S.slowFrames--;
-      if (S.slowFrames > 120) {
-        S.slowFrames = 0;
-        if (S.quality > 0) S.quality--; else S.every = 2;
-      }
-    }
-    if (dt > 0.05) dt = 0.05;       // coming back from a hidden tab must not teleport it
+    if (!(ms > 0)) ms = 16;
+    judge(ms);
+    S.frames++;
+    var dt = ms > 100 ? 0.1 : ms / 1000;         // coming back from a long pause must not teleport it
     // The purple bar changes height when someone logs in, and the pixel ratio changes with zoom.
-    // Neither sends a resize, so look again every few seconds.
-    if (S.frames % 240 === 239) measure();
-    step(dt);
+    // Neither sends a resize, so look again every few seconds. Every frame paints, so a canvas
+    // wiped by a change of size here is painted again before anyone can see it empty.
+    if (S.frames % 150 === 149) measure();
+    if (dt > 0.045) { step(dt / 2); step(dt / 2); }      // two half steps keep the spring steady
+    else step(dt);
     if (S.boot <= 0 && S.bootDir < 0) { unmount(); return; }
     place();
-    if (S.frames % S.every === 0) paint();
-    if (S.mounted) S.raf = requestAnimationFrame(frame);
+    paint();
+    next();
   }
+  function running() { return !!(S.raf || S.timer); }
   function run() {
-    if (!S.mounted || S.reduce || S.raf || doc.hidden) return;
+    if (!S.mounted || S.reduce || running() || doc.hidden || S.covered) return;
     S.last = performance.now();
+    S.waited = 0;
     S.raf = requestAnimationFrame(frame);
   }
-  function halt() { if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; } }
+  function halt() {
+    if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; }
+    if (S.timer) { clearTimeout(S.timer); S.timer = 0; }
+  }
 
-  // The reduced motion version: one clean frame, parked, never animated.
+  // The reduced motion version: one clean frame, parked, never animated. Time zero is the
+  // textbook pose, the small cube square in the middle of the big one.
   function paintStill() {
-    S.boot = 1; S.bootDir = 1; S.clock = 4.2; S.tiltX = -0.25; S.tiltY = 0.1; S.energy = 0;
+    S.boot = 1; S.bootDir = 1; S.clock = 0; S.tiltX = -0.25; S.tiltY = 0.1; S.energy = 0;
+    S.shown = S.quality = 2;
     parkedSpot(target);
     S.sx = target.x; S.sy = target.y;
     place();
@@ -748,7 +897,8 @@
 
   // ---------- staying out of the way ----------
   function paintDim() {
-    if (layer) layer.classList.toggle("holo-dim", !!(S.typing || S.holding || S.video));
+    S.dim = !!(S.typing || S.holding || S.video || S.ghost);
+    if (layer) layer.classList.toggle("holo-dim", S.dim);
   }
   function isTextField(el) {
     if (!el || !el.tagName) return false;
@@ -757,6 +907,29 @@
     if (tag === "INPUT") return !/^(button|submit|reset|checkbox|radio|range|color|file|image)$/i.test(el.type || "");
     return !!el.isContentEditable;
   }
+  // Somewhere a child draws or drags: any canvas, and anything that has told the browser to leave
+  // touches alone (the writing pad and the pen layer do).
+  function isSurface(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.tagName === "CANVAS") return true;
+    try { return window.getComputedStyle(el).touchAction === "none"; } catch (e) { return false; }
+  }
+  function videoPlaying() {
+    var v = doc.getElementsByTagName("video"), i;      // only ever holds videos that are on the page
+    for (i = 0; i < v.length; i++) if (!v[i].paused && !v[i].ended) return true;
+    return false;
+  }
+  // Once a second, look at the page itself and not at what the events said. Events get lost: the
+  // app redraws a screen and the text box that had focus is simply gone, with no "blur" in most
+  // browsers; a video is removed while playing and never says "pause". A timer, not the animation
+  // loop, so the parked still picture is kept honest too.
+  function look() {
+    if (S.typing && !isTextField(doc.activeElement)) S.typing = false;
+    S.video = videoPlaying();
+    S.ink = !!(doc.body && doc.body.classList.contains("inkon"));
+    paintDim();
+  }
+  function tidy() { if (S.mounted && !doc.hidden) look(); }
   function onFocusIn(e) { S.typing = isTextField(e.target); paintDim(); }
   function onFocusOut() { S.typing = false; paintDim(); }
   function onMove(e) {
@@ -764,36 +937,85 @@
     S.px = e.clientX; S.py = e.clientY; S.hasPointer = true;
   }
   function onLeave(e) { if (!e.relatedTarget) S.hasPointer = false; }
-  function onBlur() { S.hasPointer = false; }
+
+  // Pressing and holding means drawing, tracing or dragging, so fade right down until it stops.
+  // Every pointer that is down is counted, so a second finger lifting cannot end the fade while
+  // the first is still drawing.
+  function release() {
+    clearTimeout(S.holdTimer); S.holdTimer = 0;
+    if (!S.holding) return;
+    clearTimeout(S.releaseTimer);
+    // Handwriting is many short strokes. Stay faded for a couple of seconds after each one, so a
+    // word being written is one quiet spell and not a fade down and up on every letter.
+    S.releaseTimer = setTimeout(function () {
+      S.releaseTimer = 0; S.holding = false; S.stroke = false; paintDim();
+    }, S.stroke ? 2000 : 500);
+  }
+  // A press whose release never reaches the page (the window lost focus, a menu opened) must not
+  // leave it faded for good.
+  function dropPointers() { downs = {}; S.down = 0; release(); }
   function onDown(e) {
-    // A finger tap right on it gives it a friendly shove, since a finger cannot be dodged in advance.
-    if (e.pointerType === "touch" && !S.reduce) {
+    if (e.pointerType === "mouse" && e.button) return;       // only the main button draws or drags
+    var id = e.pointerId || 0, surface = isSurface(e.target);
+    if (!downs[id]) { downs[id] = true; S.down++; }
+    if (e.pointerType === "touch" && !surface) {
       var dx = S.sx + S.cw / 2 - e.clientX, dy = S.sy + S.ch * 0.45 - e.clientY;
       var d = Math.sqrt(dx * dx + dy * dy);
       if (d < S.ch * 0.6) {
-        if (d < 1) { dx = 0; dy = -1; d = 1; }
-        S.vx += dx / d * 520; S.vy += dy / d * 520;
+        // A finger cannot be dodged in advance. So a tap right on it gives it a friendly shove,
+        // and fades it right down for a few seconds so whatever is under it can be read.
+        if (!S.reduce) {
+          if (d < 1) { dx = 0; dy = -1; d = 1; }
+          S.vx += dx / d * 520; S.vy += dy / d * 520;
+        }
+        S.ghost = true;
+        clearTimeout(S.ghostTimer);
+        S.ghostTimer = setTimeout(function () { S.ghostTimer = 0; S.ghost = false; paintDim(); }, 7000);
+        paintDim();
       }
     }
-    // Holding down means drawing, tracing or dragging. Fade right down until they let go.
-    clearTimeout(S.holdTimer); clearTimeout(S.releaseTimer);
-    S.holdTimer = setTimeout(function () { S.holding = true; paintDim(); }, 260);
-  }
-  function onUp() {
-    clearTimeout(S.holdTimer);
-    if (S.holding) {
-      clearTimeout(S.releaseTimer);
-      S.releaseTimer = setTimeout(function () { S.holding = false; paintDim(); }, 500);
+    clearTimeout(S.releaseTimer); S.releaseTimer = 0;
+    if (surface) {
+      clearTimeout(S.holdTimer); S.holdTimer = 0;
+      S.stroke = true; S.holding = true; paintDim();          // drawing: no need to wait and see
+    } else if (!S.holding && !S.holdTimer) {
+      S.holdTimer = setTimeout(function () {
+        S.holdTimer = 0;
+        if (S.down > 0) { S.holding = true; paintDim(); }
+      }, 260);
     }
   }
-  function onPlay(e) { if (e.target && e.target.tagName === "VIDEO") { S.video = e.target; paintDim(); } }
-  function onPause(e) { if (e.target === S.video) { S.video = null; paintDim(); } }
-  function onResize() {
-    if (!S.mounted) return;
-    measure();
-    if (S.reduce) paintStill();
+  function onUp(e) {
+    var id = e.pointerId || 0;
+    if (!downs[id]) return;
+    delete downs[id];
+    S.down--;
+    if (S.down <= 0) { S.down = 0; release(); }
   }
-  function onVisibility() { if (doc.hidden) halt(); else run(); }
+  function onBlur() { S.hasPointer = false; dropPointers(); }
+  function onPlay(e) { if (e.target && e.target.tagName === "VIDEO") { S.video = true; paintDim(); } }
+  function onPause(e) { if (e.target && e.target.tagName === "VIDEO") { S.video = videoPlaying(); paintDim(); } }
+  function onResize() {
+    placeButton();
+    if (!S.mounted) return;
+    var wiped = measure();
+    if (S.reduce) paintStill();
+    else if (wiped) paint();        // a resized canvas is empty, and an empty frame would be a blink
+  }
+  function onVisibility() {
+    if (doc.hidden) { halt(); dropPointers(); }
+    else { look(); run(); }
+  }
+  // A lesson video taken full screen covers everything, the hologram included. Painting a picture
+  // nobody can see is wasted work on top of the video's own.
+  function coverCheck() {
+    var el = doc.fullscreenElement || doc.webkitFullscreenElement || null;
+    S.covered = !!(el && layer && !el.contains(layer));
+  }
+  function onFullscreen() {
+    coverCheck();
+    if (S.covered) halt(); else run();
+  }
 
   var wired = false;
   function wire(add) {
@@ -805,12 +1027,14 @@
     window[f]("pointerdown", onDown, passive);
     window[f]("pointerup", onUp, passive);
     window[f]("pointercancel", onUp, passive);
+    window[f]("contextmenu", dropPointers, passive);
     window[f]("blur", onBlur);
-    window[f]("resize", onResize);
     doc.documentElement[f]("mouseleave", onLeave);
     doc[f]("focusin", onFocusIn);
     doc[f]("focusout", onFocusOut);
     doc[f]("visibilitychange", onVisibility);
+    doc[f]("fullscreenchange", onFullscreen);
+    doc[f]("webkitfullscreenchange", onFullscreen);
     doc[f]("play", onPlay, capture);       // media events do not bubble, so listen on the way down
     doc[f]("pause", onPause, capture);
     doc[f]("ended", onPause, capture);
@@ -818,7 +1042,7 @@
 
   // ---------- putting it on the page and taking it off ----------
   function mount() {
-    if (S.mounted || S.broken || !doc.body) return;
+    if (S.mounted || S.broken || S.dead || !doc.body) return;
     layer = doc.createElement("div");
     layer.className = "holo-layer no-print";
     layer.setAttribute("aria-hidden", "true");
@@ -826,16 +1050,22 @@
     canvas.className = "holo-canvas";
     layer.appendChild(canvas);
     ctx = canvas.getContext && canvas.getContext("2d");
-    if (!ctx) { layer = canvas = ctx = null; S.broken = true; return; }
+    if (!ctx) { layer = canvas = ctx = null; fail(); return; }
     doc.body.appendChild(layer);
     S.mounted = true;
     S.placed = false;
     S.ox = S.oy = S.vx = S.vy = 0;
-    S.typing = isTextField(doc.activeElement);
-    S.holding = false; S.video = null;
+    S.holding = S.stroke = S.ghost = false;
+    downs = {}; S.down = 0;
+    // every mount is a fresh start for the quality, so one bad spell does not last all day
+    S.quality = S.shown = 2; S.slow = false; S.lag = 1; S.rest = 2; S.good = 0; S.climbAfter = 45; S.frames = 0;
     measure();
     wire(true);
-    paintDim();
+    // what is already going on: a text box in use, a video that started before this arrived
+    S.typing = isTextField(doc.activeElement);
+    look();
+    coverCheck();
+    S.watch = setInterval(tidy, 1000);
     if (S.reduce) { paintStill(); return; }
     S.boot = 0; S.bootDir = 1;
     step(0);
@@ -845,19 +1075,26 @@
   function unmount() {
     halt();
     wire(false);
-    clearTimeout(S.holdTimer); clearTimeout(S.releaseTimer);
+    clearTimeout(S.holdTimer); clearTimeout(S.releaseTimer); clearTimeout(S.ghostTimer);
+    clearInterval(S.watch);
+    S.holdTimer = S.releaseTimer = S.ghostTimer = S.watch = 0;
     if (layer && layer.parentNode) layer.parentNode.removeChild(layer);
     layer = canvas = ctx = null;
     S.mounted = false;
     S.boot = 0;
+    S.dim = false;
   }
 
   // ---------- the switch ----------
+  // A cube inside a cube. When it is off the corner struts go and one bold stroke crosses it, cut
+  // out of the squares so it reads as struck through and not as one more strut.
   var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" ' +
     'stroke-linejoin="round" stroke-linecap="round">' +
     '<rect x="3" y="3" width="18" height="18" rx="1.5"/><rect x="8.5" y="8.5" width="7" height="7" rx=".8"/>' +
-    '<path d="M3 3l5.5 5.5M21 3l-5.5 5.5M3 21l5.5-5.5M21 21l-5.5-5.5"/>' +
-    '<path class="ht-slash" d="M3.5 20.5l17-17" stroke-width="2.6"/></svg>';
+    '<path class="ht-strut" d="M3 3l5.5 5.5M21 3l-5.5 5.5M3 21l5.5-5.5M21 21l-5.5-5.5"/>' +
+    '<path class="ht-cut" d="M2.5 21.5l19-19" stroke-width="5.4"/>' +
+    '<path class="ht-slash" d="M2.5 21.5l19-19" stroke-width="2.4"/></svg>';
+  var baseBottom = 88;              // where the stylesheet puts the switch; read back in init()
 
   function paintButton() {
     if (!btn) return;
@@ -873,47 +1110,117 @@
     btn.setAttribute("aria-label", "Floating hologram");
     btn.innerHTML = ICON;
     btn.addEventListener("click", function () { set(!S.on, true); });
-    doc.body.appendChild(btn);
-    paintButton();
+    // First in the page, so it is the first stop for anyone using the Tab key. The way to stop
+    // something that moves should not be 140 presses away. It is fixed in place, so where it sits
+    // in the page changes nothing on screen.
+    doc.body.insertBefore(btn, doc.body.firstChild);
+  }
+  // Keep the switch clear of two things that can grow into its corner: the "install the app" bar
+  // on a phone, and the purple bar on a very short screen.
+  function placeButton() {
+    if (!btn) return;
+    var vh = window.innerHeight || doc.documentElement.clientHeight, want = baseBottom, b = 12;
+    var bar = doc.getElementById("installbar"), top = doc.querySelector(".topbar");
+    if (bar && bar.offsetHeight) {
+      try { b = parseFloat(window.getComputedStyle(bar).bottom) || 0; } catch (e) {}
+      want = Math.max(want, b + bar.offsetHeight + 8);
+    }
+    if (top && top.getBoundingClientRect) want = Math.max(8, Math.min(want, vh - top.getBoundingClientRect().bottom - 52));
+    var css = Math.round(want) === baseBottom ? "" : Math.round(want) + "px";
+    if (btn.style.bottom === css) return;
+    btn.style.bottom = css;
+    if (S.mounted && S.reduce) paintStill();     // the parked picture sits just above the switch
+  }
+  // The install bar comes and goes, and on an iPhone it swaps its words for taller ones.
+  var barSeen = null, barWatch = null;
+  function onPageChange() {
+    var bar = doc.getElementById("installbar");
+    if (bar !== barSeen) {
+      if (barWatch) barWatch.disconnect();
+      barSeen = bar; barWatch = null;
+      if (bar && window.MutationObserver) {
+        barWatch = new MutationObserver(placeButton);
+        barWatch.observe(bar, { childList: true, subtree: true, characterData: true });
+      }
+    }
+    placeButton();
   }
 
   // Turn it on or off. `remember` is true when a person pressed the switch, so the choice sticks.
   function set(on, remember) {
+    if (S.dead) return;
     on = !!on;
-    if (remember) writePref(on ? "1" : "0");
+    if (remember) { S.choice = on ? "1" : "0"; writePref(S.choice); }
+    if (on) S.broken = false;                   // being asked for by name earns another try
     S.on = on;
     paintButton();
     if (on) {
       if (S.mounted) { S.bootDir = 1; run(); }
       else mount();
     } else if (S.mounted) {
-      if (S.reduce || doc.hidden || !S.raf) unmount();   // nothing is animating, so there is nothing to fade
-      else S.bootDir = -1;                              // let it sink back into the projector, then go
+      if (S.reduce || doc.hidden || !running()) unmount();   // nothing is animating, so there is nothing to fade
+      else S.bootDir = -1;                                  // let it sink back into the projector, then go
     }
   }
 
-  function onMotionPref() {
-    var was = S.reduce;
-    S.reduce = !!(mq && mq.matches);
-    if (was === S.reduce || !S.mounted) return;
-    // swap between the drifting version and the parked still one
-    unmount();
-    if (S.on) mount();
+  // ---------- what the device asked for ----------
+  function watchMedia(q) {
+    var m = window.matchMedia ? window.matchMedia(q) : null;
+    if (m) {
+      if (m.addEventListener) m.addEventListener("change", onDevicePref);
+      else if (m.addListener) m.addListener(onDevicePref);          // Safari before 14
+    }
+    return m;
+  }
+  function readDevice() {
+    S.reduce = !!(mqMotion && mqMotion.matches);
+    S.plain = S.reduce || !!(mqForced && mqForced.matches) || !!(mqContrast && mqContrast.matches);
+  }
+  // The setting changed while the page was open. Do exactly what a fresh visit would do now, in
+  // both directions: a family that never chose loses it when "reduce motion" goes on and gets it
+  // back when that goes off, and a family that did choose keeps their choice.
+  function onDevicePref() {
+    var wasReduce = S.reduce, wasPlain = S.plain;
+    readDevice();
+    if (S.dead || (wasReduce === S.reduce && wasPlain === S.plain)) return;
+    var want = wantOn(pref(), S.plain);
+    // drifting and parked are two different mounts, so swap; and go at once if it is no longer wanted
+    if (S.mounted && (wasReduce !== S.reduce || !want)) unmount();
+    S.on = want && !S.broken;
+    paintButton();
+    if (S.on && !S.mounted) mount();
   }
 
   function init() {
-    mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
-    S.reduce = !!(mq && mq.matches);
-    if (mq) {
-      if (mq.addEventListener) mq.addEventListener("change", onMotionPref);
-      else if (mq.addListener) mq.addListener(onMotionPref);      // Safari before 14
-    }
-    var pref = readPref();
-    // Never chosen: on, unless the device asked for less motion. Then it waits to be invited.
-    var on = pref === "1" || (pref !== "0" && !S.reduce);
-    S.on = on;
+    mqMotion = watchMedia("(prefers-reduced-motion: reduce)");
+    mqForced = watchMedia("(forced-colors: active)");
+    mqContrast = watchMedia("(prefers-contrast: more)");
+    readDevice();
     makeButton();
-    if (!on) return;
+    if (!btn) return;
+    // Everything that makes this safe lives in the stylesheet: fixed in place, never taking a
+    // click. A returning visitor can be handed this script with last week's stylesheet for one
+    // visit, and without those rules the layer would be a block in the page that does take
+    // clicks. The switch is styled by the same file, so ask it. No styles, no hologram.
+    var styled = false;
+    try {
+      var cs = window.getComputedStyle(btn);
+      styled = cs.position === "fixed";
+      if (styled) baseBottom = Math.round(parseFloat(cs.bottom)) || 88;
+    } catch (e) {}
+    if (!styled) {
+      btn.parentNode.removeChild(btn);
+      btn = null;
+      S.dead = true;
+      return;
+    }
+    S.on = wantOn(pref(), S.plain);
+    paintButton();
+    placeButton();
+    window.addEventListener("resize", onResize);
+    if (window.MutationObserver) new MutationObserver(onPageChange).observe(doc.body, { childList: true });
+    onPageChange();
+    if (!S.on) return;
     // On a first visit the welcome sprout is walking across the screen right now. Let it finish
     // its bow before a second thing starts moving.
     var wait = doc.querySelector(".ws-stage") ? 5200 : 700;
@@ -936,6 +1243,12 @@
       mount: mount,
       unmount: unmount,
       isTextField: isTextField,
+      isSurface: isSurface,
+      wantOn: wantOn,
+      judge: judge,
+      tidy: tidy,
+      running: running,
+      placeButton: placeButton,
       layer: function () { return layer; },
       canvas: function () { return canvas; },
       button: function () { return btn; }

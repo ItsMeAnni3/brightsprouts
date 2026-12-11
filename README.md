@@ -165,21 +165,25 @@ It sits on a **transparent layer** over the page, and it is built to be lived wi
 | Behaviour | Why |
 |---|---|
 | Never takes a click or a tap | The layer is `pointer-events: none`, so every button, link and drawing surface underneath works as if it were not there |
-| Dodges the mouse, and scoots away from a finger tap | So it is never sitting on the thing a child is trying to read or press |
-| Fades right down while typing, drawing with the pen, dragging, or watching a lesson video | Those need full attention |
-| One small round button, bottom left, switches it off | The choice is remembered in that browser (`localStorage` key `bs_holo`) |
-| Off by default for anyone whose device asks for **reduced motion** | If they switch it on they get a still picture parked in the corner, never an animation |
+| Steps aside from the mouse | So it is not sitting on the thing a child is trying to read or press |
+| Paler on phones and tablets, where nothing can be hovered out of the way | Measured, so that words underneath stay readable. A tap on it also fades it right down for about seven seconds |
+| Fades right down while typing, writing or drawing (with a finger, the mouse or the pen), dragging, or watching a lesson video | Those need full attention. It stays quiet for two seconds after the last stroke, so handwriting gets one calm spell instead of a blink per stroke |
+| One small round button, bottom left, switches it off | The choice is remembered in that browser (`localStorage` key `bs_holo`). The button is the first Tab stop on the page and lifts itself clear of the "install the app" bar |
+| Off by default for anyone whose device asks for **reduced motion**, **forced colours** or **more contrast** | If they switch it on under reduced motion they get a still picture parked above the button, never an animation. Changing the device setting while the page is open is followed straight away |
 | Never flashes | The shimmer stays within a few percent of brightness. `audit_holo.html` measures this frame by frame |
-| Stops drawing when the tab is hidden, and lowers its own quality on slow devices | Battery |
+| Paints about 30 times a second, 15 while faded, and not at all when the tab is hidden or a video is full screen | Battery, and room for the page's own animations |
+| Lowers its own detail on a slow device, one gentle step at a time, and tries the finer picture again later | A cross-fade, so the change is never a jump in brightness |
+| Shows nothing at all unless its styles arrived with it | A browser holding last week's stylesheet gets the page exactly as it was |
 | Does not print | Worksheets stay clean |
 
 Everything is in `js/hologram.js` (the art first, then the code that floats it), with its styles in
 the "floating hologram" block of `css/styles.css`. It draws on one small canvas, uses no images and
-makes no network requests, so it works offline like the rest of the app.
+makes no network requests, so it works offline like the rest of the app. `audit_holo.html` checks
+the maths, the flash limits, the fading and the pacing in about half a minute.
 
 **To remove it entirely:** delete the `js/hologram.js` script tag from `index.html` and its line in
-`sw.js`. **To have it off until a family asks for it:** in `init()` at the bottom of
-`js/hologram.js`, change `pref !== "0" && !S.reduce` to `false`.
+`sw.js`. **To have it off until a family asks for it:** in `js/hologram.js`, change the body of
+`wantOn` to `return p === "1";`.
 
 ## 📁 Files
 
