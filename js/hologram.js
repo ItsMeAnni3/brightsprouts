@@ -714,17 +714,20 @@
     return wiped;
   }
 
-  // The still version sits in the bottom left corner, just above its own switch.
+  // The still version sits in the bottom left corner, just above its own switch. On a screen too
+  // short for that (a phone held sideways, where the purple bar takes half of it) it sits beside
+  // the switch instead, so the two never cover each other.
   function parkedSpot(out) {
-    var y = S.vh - S.ch - 140, r;
+    var y = S.vh - S.ch - 140, x = 10, top = Math.min(S.by0, S.vh - S.ch - 4), r;
     if (btn && btn.getBoundingClientRect) {
       // The switch grows a little under a pointer. Ask where it sits, not how big it is drawn.
       r = btn.getBoundingClientRect();
       y = Math.min(y, r.top + (r.height - btn.offsetHeight) / 2 - S.ch - 8);
+      if (y < top) { x = r.left + (r.width + btn.offsetWidth) / 2 + 10; y = S.vh - S.ch - 8; }
     }
-    out.x = 10;
     // whole pixels: this one frame is all a reduced motion visitor gets, so it must not be blurred
-    out.y = Math.round(Math.max(Math.min(S.by0, S.vh - S.ch - 4), y));
+    out.x = Math.round(Math.min(x, Math.max(4, S.vw - S.cw - 4)));
+    out.y = Math.round(Math.max(top, y));
     return out;
   }
 
@@ -737,7 +740,9 @@
     try {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.setTransform(k, 0, 0, k, S.fx * k, S.fy * k);
+      // the leftover from place() is in page pixels; the canvas may hold two or three for each
+      var per = canvas.width / S.cw;
+      ctx.setTransform(k, 0, 0, k, S.fx * per, S.fy * per);
       Art.draw(ctx, S.clock, opts);
     } catch (e) {
       fail();
@@ -1362,6 +1367,7 @@
       driftAt: function (t) { return driftAt(t, { x: 0, y: 0 }); },
       measure: measure,
       step: step,
+      place: place,
       paint: paint,
       mount: mount,
       unmount: unmount,

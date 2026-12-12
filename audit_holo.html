@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><title>Floating hologram audit</title>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Floating hologram audit</title>
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -396,10 +396,39 @@ window.addEventListener("load", function () {
   S.touch = false;
   T.mount();
   var layer = T.layer(), canvas = T.canvas();
-  ok(parseFloat(getComputedStyle(layer).transitionDuration) > 0.3, "its fades are fades, not jumps (the stylesheet gives the layer a " + getComputedStyle(layer).transitionDuration + " transition)");
+  var fadeTime = parseFloat(getComputedStyle(layer).transitionDuration);
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) ok(fadeTime === 0, "this device asked for reduced motion, so its fades are instant (" + fadeTime + "s)");
+  else ok(fadeTime > 0.3, "its fades are fades, not jumps (the stylesheet gives the layer a " + fadeTime + "s transition)");
   layer.style.transition = "none";                // so a fade can be read at once, as a number
   var cap = Math.min(window.devicePixelRatio || 1, S.cw <= 128 ? 3 : 2);
   ok(canvas.width === Math.round(S.cw * cap) && canvas.height === Math.round(S.ch * cap), "the canvas has a pixel for every screen pixel, up to its limit (" + canvas.width + " wide for " + S.cw + " on screen)");
+  // Other kinds of screen. Pretend the pixel ratio, measure again, then put it somewhere between
+  // pixels and look at where the canvas really goes and how the drawing is shifted to make up.
+  var ratioWas = Object.getOwnPropertyDescriptor(window, "devicePixelRatio");
+  function putAt(x, y) {
+    S.sx = x; S.sy = y; T.place();
+    var at = /translate3d\(([-\d.]+)px,\s*([-\d.]+)px/.exec(T.canvas().style.transform);
+    var c2 = T.canvas().getContext("2d"), real = c2.setTransform, got = [0, 0, 0];
+    c2.setTransform = function (a, b, c, d, e, f) { got = [a, e, f]; return real.apply(this, arguments); };
+    T.paint();
+    delete c2.setTransform;
+    return { x: +at[1], y: +at[2], e: got[1], f: got[2] };
+  }
+  var sizesOk = 0, gridOk = 0, shiftOk = 0, ratios = [1, 1.25, 1.5, 2, 3];
+  ratios.forEach(function (ratio) {
+    Object.defineProperty(window, "devicePixelRatio", { configurable: true, get: function () { return ratio; } });
+    T.measure();
+    var cv2 = T.canvas(), want = Math.min(ratio, S.cw <= 128 ? 3 : 2), per = cv2.width / S.cw, put = putAt(100.37, 50.61);
+    if (cv2.width === Math.round(S.cw * want) && cv2.height === Math.round(S.ch * want)) sizesOk++;
+    var gx = put.x * ratio, gy = put.y * ratio, left = 100.37 - put.x, up = 50.61 - put.y;
+    if (Math.abs(gx - Math.round(gx)) < 0.01 && Math.abs(gy - Math.round(gy)) < 0.01 && left > -0.001 && left < 1 / ratio + 0.001 && up > -0.001 && up < 1 / ratio + 0.001) gridOk++;
+    if (Math.abs(put.e - left * per) < 0.01 && Math.abs(put.f - up * per) < 0.01) shiftOk++;
+  });
+  if (ratioWas) Object.defineProperty(window, "devicePixelRatio", ratioWas); else delete window.devicePixelRatio;
+  T.measure();
+  ok(sizesOk === ratios.length, "at pixel ratios 1, 1.25, 1.5, 2 and 3 the canvas gets that many pixels, up to its limit (" + sizesOk + " of " + ratios.length + ")");
+  ok(gridOk === ratios.length, "asked to sit between pixels, the canvas is put on the whole screen pixel just before, at every ratio, so the browser never has to blur it");
+  ok(shiftOk === ratios.length, "and the part of a pixel left over is handed to the drawing as a shift of exactly that much, so its movement stays smooth");
   ok(layer && layer.getAttribute("aria-hidden") === "true", "the layer is hidden from screen readers");
   ok(getComputedStyle(layer).pointerEvents === "none" && getComputedStyle(canvas).pointerEvents === "none",
      "pointer-events is none on the layer and on the canvas");
@@ -817,6 +846,10 @@ window.addEventListener("load", function () {
     return p.right <= q.left || p.left >= q.right || p.bottom <= q.top || p.top >= q.bottom;
   }
   var c0, x0, y0, fsEl;
+  function onGrid() {
+    var at = /translate3d\(([-\d.]+)px,\s*([-\d.]+)px/.exec(T.canvas().style.transform), dp = window.devicePixelRatio || 1;
+    return !!at && Math.abs(at[1] * dp - Math.round(at[1] * dp)) < 0.01 && Math.abs(at[2] * dp - Math.round(at[2] * dp)) < 0.01;
+  }
   wait(350).then(function () {
     ok(S.boot > 0.02 && S.boot < 0.9, "it materialises over a second or two, it does not pop in (" + Math.round(S.boot * 100) + "% there after a third of a second)");
     return wait(1700);
@@ -830,6 +863,7 @@ window.addEventListener("load", function () {
     var fps = (S.frames - n0) / ((performance.now() - t0) / 1000);
     ok(fps > 12 && fps < 40, "calm, it paints about 30 times a second, not on every refresh of the screen (" + fps.toFixed(0) + " a second here)");
     ok(S.clock - c0 > 1 && Math.abs(S.sx - x0) + Math.abs(S.sy - y0) > 1, "and it really is turning and drifting: its clock ran " + (S.clock - c0).toFixed(1) + "s and it moved " + (Math.abs(S.sx - x0) + Math.abs(S.sy - y0)).toFixed(0) + "px");
+    ok(onGrid(), "wherever it has drifted to, the canvas sits on whole screen pixels");
     document.body.classList.add("inkon");
     return wait(1300);                              // its once a second look has to notice the pen
   }).then(function () {
@@ -920,11 +954,9 @@ window.addEventListener("load", function () {
     S.reduce = true;
     Hologram.toggle();
     ok(Hologram.isOn() && T.layer() && !T.running(), "switched on under reduced motion it is a still picture: mounted, but no animation loop");
-    ok(S.sx < 40 && S.sy + S.ch <= S.vh && S.clock === 0 && S.tiltX === -0.25 && S.tiltY === 0.1, "parked in the bottom left corner, on screen, in its clearest pose");
-    ok(S.sx === Math.round(S.sx) && S.sy === Math.round(S.sy) && S.fx === 0 && S.fy === 0, "on whole pixels, so the one frame these visitors get is not blurred");
-    var br2 = btn.getBoundingClientRect();
-    if (S.vh >= S.by0 + S.ch + 150) ok(S.sy + S.ch <= br2.top + 1, "and it sits above its switch, not behind it");
-    else ok(S.sy >= 0 && S.sy + S.ch <= S.vh, "(this screen is too short for it to clear its switch; it is at least wholly on screen)");
+    ok(S.sx < 100 && S.sx >= 0 && S.sy >= 0 && S.sy + S.ch <= S.vh && S.clock === 0 && S.tiltX === -0.25 && S.tiltY === 0.1, "parked in the bottom left corner, on screen, in its clearest pose");
+    ok(S.sx === Math.round(S.sx) && S.sy === Math.round(S.sy) && onGrid(), "on whole pixels, so the one frame these visitors get is not blurred");
+    ok(clear(T.canvas(), btn), "above its switch, or beside it where the screen is too short for that: never over it or under it");
     Hologram.off();
     ok(!T.layer() && !S.mounted, "off is instant when nothing is animating");
     S.reduce = realReduce;
