@@ -12,7 +12,8 @@
 //     surface underneath works exactly as if it were not there.
 //   * It is see-through, and it gets out of the way: it dodges the mouse, and it fades right down
 //     while a child is typing, writing or drawing, dragging something or watching a lesson video.
-//     A finger cannot be dodged, so on touch screens it is paler all the time, and a tap on it
+//     A finger cannot be dodged, so while it is used by finger it is paler all the time, it fades
+//     right down by itself whenever it is over something that can be pressed, and a tap on it
 //     fades it right down for a few seconds.
 //   * One small button switches it off, and the choice is remembered (localStorage "bs_holo").
 //   * Anyone whose device asks for reduced motion, forced colours or more contrast does not get it
@@ -20,9 +21,11 @@
 //     in a corner.
 //   * It never flashes. The shimmer stays within a few percent of brightness, and every change
 //     of state, including a change of quality, is a fade.
-//   * It paints about thirty times a second, not on every screen refresh, stops when the tab is
-//     hidden, and lowers its own quality on a device that cannot keep up.
-//   * It does not print, and it does not appear at all if its stylesheet has not arrived.
+//   * It paints about thirty times a second when calm, not on every screen refresh, and stops
+//     when the tab is hidden. It times what its frames cost the page, and when that is too much
+//     it paints half as often and then draws a plainer picture.
+//   * It does not print, and it does not appear at all unless its own edition of the stylesheet
+//     rules has arrived.
 //
 // To remove it entirely: delete this file's <script> tag from index.html and its line in sw.js.
 //
@@ -112,9 +115,13 @@
 
   // Where the two turns that involve w have got to at time t. The first goes all the way round
   // and is the famous one: the small cube slides out sideways through a wall of the big one,
-  // grows, and becomes the big one. The second only rocks a little, at a different speed, so the
-  // dance does not come round again for about ten minutes.
-  function turnXW(t) { return t * 0.34; }
+  // grows, and becomes the big one. Four times in each turn it passes through the pose everyone
+  // knows, a small cube sitting square inside a big one, and it lingers there: the turn slows to
+  // under a third of its speed at each of those poses and hurries through the tangle between
+  // them, so the picture is readable most of the time. It never stops and never goes back. The
+  // second turn only rocks a little, at a different speed, so the dance does not come round again
+  // for about ten minutes.
+  function turnXW(t) { var a = t * 0.34; return a - 0.175 * Math.sin(4 * a); }
   function turnYW(t) { return 0.30 * Math.sin(t * 0.23); }
 
   // Every corner to the screen. Each is turned in 4D, then the 4D eye flattens it to 3D exactly
@@ -193,7 +200,8 @@
   function drawLeaf(ctx, L, fill, w1) {
     var keep = ctx.globalAlpha, i;
     tracePoly(ctx, L.outline, true);
-    // the blade is tinted glass, not paint: a word under it can still be made out
+    // the blade is tinted, not painted solid, so the page's colours come through it. With its
+    // rims and veins on top a word right under a leaf is still hard to read until it drifts on.
     ctx.globalAlpha = keep * 0.62; ctx.fillStyle = fill; ctx.fill(); ctx.globalAlpha = keep;
     ctx.lineWidth = 2.4; ctx.strokeStyle = "#0a7d54"; ctx.stroke();        // a dark rim, for white pages
     ctx.lineWidth = 0.9; ctx.strokeStyle = "#dcfff0"; ctx.stroke();        // and a lit one inside it
@@ -603,6 +611,7 @@
   // down decides where that box is, when it is painted, and when it should keep quiet.
 
   var KEY = "bs_holo";              // "0" = switched off, "1" = switched on, missing = never chosen
+  var SHY_ON_TOUCH = true;          // used by finger, fade right down over anything that can be pressed (see shyLook)
   var W = 240, H = 300;             // the art's own drawing space
   var doc = document;
 
@@ -621,21 +630,27 @@
     boot: 0, bootDir: 1,            // 0 = not there, 1 = fully materialised
     clock: 0, last: 0,              // art time (only runs while visible), previous frame's timestamp
     raf: 0, timer: 0, waited: 0,    // the frame asked for, the wait before asking, how long that wait was
+    mark: 0, t0: 0, cost: -1,       // the timer that times a frame, when the frame began, what it cost (-1 = not known)
     cw: W, ch: H,                   // size on screen, in CSS pixels
     vw: 0, vh: 0,
     bx0: 0, by0: 0, bx1: 0, by1: 0, // where its top left corner is allowed to drift
     x: 0, y: 0, placed: false,      // where the drift has it now
     ox: 0, oy: 0, vx: 0, vy: 0,     // the dodge: an offset held on a spring, and its speed
     sx: 0, sy: 0,                   // where it actually is on screen (drift + dodge, kept in view)
+    fx: 0, fy: 0,                   // the part of that which is less than one screen pixel (see place)
     px: 0, py: 0, hasPointer: false,
+    movedAt: -1e9, shovedAt: -1e9,  // when the mouse last really moved, when a finger last shoved it
     tiltX: 0, tiltY: 0, energy: 0,
     // the reasons to fade right down, and the one flag that sums them up
-    typing: false, holding: false, stroke: false, video: false, ghost: false, dim: false,
+    typing: false, holding: false, stroke: false, video: false, ghost: false, shy: false, dim: false,
+    touch: false,                   // it is being used by finger: paler, and shy of anything that can be pressed
+    shyAt: -1e9,                    // when its middle was last over something that can be pressed
     ink: false,                     // the writing pen is on (the stylesheet does that fade by itself)
     covered: false,                 // something else has the whole screen, such as a video
     down: 0, holdTimer: 0, releaseTimer: 0, ghostTimer: 0, watch: 0,
-    // keeping up: the quality asked for, the quality showing (it slides), half speed, and the tally
-    quality: 2, shown: 2, slow: false, lag: 1, rest: 0, good: 0, climbAfter: 45, frames: 0,
+    // keeping up: the quality asked for, the quality showing (it slides), half speed, and the tallies
+    quality: 2, shown: 2, slow: false, busy: 0, late: 0, spend: 0, rest: 0, good: 0,
+    climbAfter: 6, climbedAt: -1e9, frames: 0,
     hold: null                      // audit_holo.html sets this to {x, y} to pin it somewhere
   };
   var opts = { tiltX: 0, tiltY: 0, energy: 0, quality: 2, still: false, boot: 1 };
@@ -682,7 +697,9 @@
     S.cw = Math.round(s);
     S.ch = Math.round(s * H / W);
     if (canvas) {
-      var dpr = Math.min(window.devicePixelRatio || 1, 2);   // past 2 the extra pixels cost a lot and show nothing
+      // Past 2 the extra pixels cost a lot on a big picture. A phone's small one can afford 3,
+      // and without them its fine lines are soft.
+      var dpr = Math.min(window.devicePixelRatio || 1, S.cw <= 128 ? 3 : 2);
       var pw = Math.round(S.cw * dpr), ph = Math.round(S.ch * dpr);
       if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; wiped = true; }
       canvas.style.width = S.cw + "px";
@@ -699,10 +716,15 @@
 
   // The still version sits in the bottom left corner, just above its own switch.
   function parkedSpot(out) {
-    var y = S.vh - S.ch - 140;
-    if (btn && btn.getBoundingClientRect) y = Math.min(y, btn.getBoundingClientRect().top - S.ch - 8);
+    var y = S.vh - S.ch - 140, r;
+    if (btn && btn.getBoundingClientRect) {
+      // The switch grows a little under a pointer. Ask where it sits, not how big it is drawn.
+      r = btn.getBoundingClientRect();
+      y = Math.min(y, r.top + (r.height - btn.offsetHeight) / 2 - S.ch - 8);
+    }
     out.x = 10;
-    out.y = Math.max(Math.min(S.by0, S.vh - S.ch - 4), y);
+    // whole pixels: this one frame is all a reduced motion visitor gets, so it must not be blurred
+    out.y = Math.round(Math.max(Math.min(S.by0, S.vh - S.ch - 4), y));
     return out;
   }
 
@@ -715,7 +737,7 @@
     try {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.setTransform(k, 0, 0, k, 0, 0);
+      ctx.setTransform(k, 0, 0, k, S.fx * k, S.fy * k);
       Art.draw(ctx, S.clock, opts);
     } catch (e) {
       fail();
@@ -729,8 +751,16 @@
     unmount();
     paintButton();
   }
+  // The canvas is only ever moved by whole screen pixels. What is left over, less than a pixel,
+  // is given to the drawing as a small shift instead. A canvas parked between pixels is blurred
+  // by the browser as it is put on screen; lines drawn between pixels are simply drawn there.
+  // The art keeps a clear margin of several pixels, so the shift cannot push anything off the edge.
   function place() {
-    if (canvas) canvas.style.transform = "translate3d(" + S.sx.toFixed(1) + "px," + S.sy.toFixed(1) + "px,0)";
+    if (!canvas) return;
+    var r = window.devicePixelRatio || 1;
+    var x = Math.floor(S.sx * r + 1e-6) / r, y = Math.floor(S.sy * r + 1e-6) / r;
+    S.fx = S.sx - x; S.fy = S.sy - y;
+    canvas.style.transform = "translate3d(" + x.toFixed(4) + "px," + y.toFixed(4) + "px,0)";
   }
 
   // ---------- one step of time ----------
@@ -797,32 +827,53 @@
   }
 
   // ---------- is this device keeping up? ----------
-  // A calm frame is asked for on a timer, so it has a known pace: the wait, plus at most one
-  // refresh of the screen. `lag` is a slow running average of how late those frames really come,
-  // where 1 means on time. Past 1.4 the device is not coping, so ask the art for less, one step at
-  // a time, and as the last step paint half as often. After a long healthy stretch try one step
-  // back up, and wait twice as long before each further try so a slow device is not pestered.
-  // Judging the wait and not the raw frame time is what keeps a screen that refreshes 30 times a
-  // second, which is perfectly healthy, from being mistaken for a slow one.
-  // After every change, and when it first appears, it rests for a couple of seconds before
-  // judging again: the page is still settling, and a step down is cross-faded, so its saving has
-  // not arrived yet. Without the rest one slow spell would knock it down three steps in a row.
-  function judge(ms) {
-    var wait = S.waited;
-    S.waited = 0;
-    if (!wait) return;                            // lively frames have no set pace to be judged against
+  // Two things are measured. Neither depends on how often the screen refreshes, so a screen on a
+  // 30, 40 or 144 a second beat is never mistaken for a slow device.
+  //
+  // 1. What a frame costs. A timer with no delay is set at the end of every frame. The browser
+  //    runs it as soon as it has finished its own work for that frame (styles, layout, painting),
+  //    so the gap is how long the page was kept busy. `busy` is a slow running average of that
+  //    cost as a share of the time between frames. On a page with a lot going on, most of it is
+  //    the browser's work for everything else that is animating, which each frame of this sets
+  //    off; a plainer picture does not make that part cheaper, and painting less often does.
+  // 2. Frames that come at less than half the pace asked for (`late`). That catches a device
+  //    whose graphics are the bottleneck, where the page itself is not being kept busy.
+  //
+  // When it takes more than two fifths of the page's time it asks for less, one step at a time:
+  // first it paints half as often, which halves everything, then a plainer picture, then the
+  // plainest. Climbing back is the same steps in reverse, and only when the sums say there is
+  // room, because going back to the full pace doubles its share. If a climb has to be undone
+  // straight away, the wait before the next try grows. After every change, and when it first
+  // appears, it rests for a couple of seconds before judging again: the page is still settling,
+  // and without the rest one slow spell would knock it down three steps in a row.
+  function settle() { S.busy = 0.32; S.late = 0.25; S.good = 0; S.rest = 2.5; }
+  function judge(ms, now) {
+    var wait = S.waited, cost = S.cost;
+    S.waited = 0; S.cost = -1;
+    if (!wait) return;                            // the first frame after a pause has no pace to be judged against
+    if (cost >= 0) S.spend += ((cost > 50 ? 50 : cost) - S.spend) * 0.1;
     if (S.rest > 0) { S.rest -= ms / 1000; return; }
-    var r = ms / (wait + 8);
-    S.lag += ((r > 4 ? 4 : r) - S.lag) * 0.03;    // one long hitch on its own must not decide anything
-    if (S.lag > 1.4) {
-      S.lag = 1; S.good = 0; S.rest = 2.5;
-      if (S.quality > 0) S.quality--; else S.slow = true;
-    } else if (S.lag < 1.25) {
+    if (cost >= 0) {
+      // against the calm pace at least, so a burst of quick frames is not counted as twice the load
+      var share = cost / (ms > 32 ? ms : 32);
+      S.busy += ((share > 1 ? 1 : share) - S.busy) * 0.03;    // one long hitch on its own must not decide anything
+    }
+    var limit = 2 * wait + 18;
+    S.late += ((ms > (limit > 70 ? limit : 70) ? 1 : 0) - S.late) * 0.04;
+    if (S.busy > 0.4 || S.late > 0.5) {
+      if (S.slow && S.quality === 0) { S.good = 0; return; }  // already as little as it can ask for
+      if (now - S.climbedAt < 20000) S.climbAfter = Math.min(300, S.climbAfter * 2.5);
+      if (!S.slow) S.slow = true; else S.quality--;
+      settle();
+    } else if (S.busy < 0.25 && S.late < 0.2) {
       S.good += ms / 1000;
       if (S.good > S.climbAfter && (S.slow || S.quality < 2)) {
-        S.good = 0; S.lag = 1; S.rest = 2.5;
-        S.climbAfter = Math.min(600, S.climbAfter * 2);
-        if (S.slow) S.slow = false; else S.quality++;
+        // a finer picture costs somewhat more, the full pace costs double: is there room for it?
+        if ((S.quality < 2 ? S.busy * 1.4 : S.busy * 2) < 0.3) {
+          if (S.quality < 2) S.quality++; else S.slow = false;
+          S.climbedAt = now;
+          settle();
+        }
       }
     } else {
       S.good = 0;
@@ -832,21 +883,27 @@
   // ---------- the loop ----------
   // It does not paint on every refresh of the screen. Asking the browser for a frame every time
   // makes it redo the layout work for everything else that is animating on the page, sixty or a
-  // hundred and twenty times a second, for a shape that turns slowly. So a calm frame waits on a
-  // timer first: about 30 frames a second, or about 15 while it is faded right down or the device
-  // is slow. Only while it is materialising or dodging does it run at the screen's own rate, and
-  // only on a device that has kept up so far.
-  function lively() { return S.boot < 1 || S.energy > 0.03 || Math.abs(S.vx) + Math.abs(S.vy) > 12; }
+  // hundred and twenty times a second, for a shape that turns slowly. So every frame waits on a
+  // timer first: about 30 frames a second when calm, and about 15 while it is faded right down or
+  // the device is slow. Only while it is materialising, or stepping aside from a mouse that is
+  // really moving, is the wait short enough to catch each refresh of a 60 a second screen, and
+  // only on a device where a frame has been cheap so far. A mouse that is merely resting nearby
+  // is not a reason to paint faster.
+  function lively() {
+    if (S.boot < 1) return true;
+    var t = performance.now();
+    return (t - S.movedAt < 400 || t - S.shovedAt < 900) && Math.abs(S.vx) + Math.abs(S.vy) > 12;
+  }
   function ask() {
     S.timer = 0;
     if (S.mounted && !S.raf && !doc.hidden && !S.covered) S.raf = requestAnimationFrame(frame);
   }
+  function marked() { S.mark = 0; S.cost = performance.now() - S.t0; }
   function next() {
     if (!S.mounted || S.raf || S.timer) return;
     var wait = 26;
     if (S.slow || S.dim || S.ink) wait = 58;
-    else if (S.quality === 2 && lively()) wait = 0;
-    if (!wait) { S.raf = requestAnimationFrame(frame); return; }
+    else if (S.quality === 2 && S.spend < 5.5 && lively()) wait = 12;
     S.waited = wait;
     // count the wait from when this frame began, so a slow paint does not stretch the pace
     var spent = performance.now() - S.last;
@@ -855,10 +912,14 @@
   function frame(now) {
     S.raf = 0;
     if (!S.mounted) return;
+    var t = performance.now();
+    // The timer that times the last frame has not even run yet: the page has been busy ever since.
+    if (S.mark) { clearTimeout(S.mark); S.mark = 0; S.cost = t - S.t0; }
+    S.t0 = t;
     var ms = now - S.last;
     S.last = now;
     if (!(ms > 0)) ms = 16;
-    judge(ms);
+    judge(ms, now);
     S.frames++;
     var dt = ms > 100 ? 0.1 : ms / 1000;         // coming back from a long pause must not teleport it
     // The purple bar changes height when someone logs in, and the pixel ratio changes with zoom.
@@ -868,20 +929,24 @@
     if (dt > 0.045) { step(dt / 2); step(dt / 2); }      // two half steps keep the spring steady
     else step(dt);
     if (S.boot <= 0 && S.bootDir < 0) { unmount(); return; }
+    if (S.touch && S.frames % 8 === 0) shyLook(t);
     place();
     paint();
+    S.mark = setTimeout(marked, 0);
     next();
   }
   function running() { return !!(S.raf || S.timer); }
   function run() {
     if (!S.mounted || S.reduce || running() || doc.hidden || S.covered) return;
     S.last = performance.now();
-    S.waited = 0;
+    S.waited = 0; S.cost = -1;
     S.raf = requestAnimationFrame(frame);
   }
   function halt() {
     if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; }
     if (S.timer) { clearTimeout(S.timer); S.timer = 0; }
+    if (S.mark) { clearTimeout(S.mark); S.mark = 0; }
+    S.cost = -1;
   }
 
   // The reduced motion version: one clean frame, parked, never animated. Time zero is the
@@ -897,8 +962,11 @@
 
   // ---------- staying out of the way ----------
   function paintDim() {
-    S.dim = !!(S.typing || S.holding || S.video || S.ghost);
-    if (layer) layer.classList.toggle("holo-dim", S.dim);
+    S.dim = !!(S.typing || S.holding || S.video || S.ghost || S.shy);
+    if (layer) {
+      layer.classList.toggle("holo-dim", S.dim);
+      layer.classList.toggle("holo-touch", S.touch);       // the stylesheet makes it paler for fingers
+    }
   }
   function isTextField(el) {
     if (!el || !el.tagName) return false;
@@ -914,6 +982,29 @@
     if (el.tagName === "CANVAS") return true;
     try { return window.getComputedStyle(el).touchAction === "none"; } catch (e) { return false; }
   }
+  // On a touch screen there is no pointer to step aside from, and a floating toy invites a poke.
+  // The layer never takes a tap, so a poke lands on whatever is underneath: a quiz answer, a
+  // lesson tile, "Log Out". So while it is being used by finger it is shy. Whenever its middle
+  // is over something that can be pressed it fades right down by itself, and stays down for a
+  // couple of seconds after, so there is never something bright to poke at on top of a button,
+  // and the button can be read. Over plain words and pictures it shows as usual.
+  var PRESS = "a[href],button,input,select,textarea,label,summary,[role=button],[role=link],[onclick]";
+  var PROBE = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];   // its middle, and a little way out each side
+  function pressable(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.closest && el.closest(PRESS)) return true;
+    try { return window.getComputedStyle(el).cursor === "pointer"; } catch (e) { return false; }
+  }
+  function shyLook(now) {
+    var over = false, x, y, r, i;
+    if (SHY_ON_TOUCH && S.touch && doc.elementFromPoint) {
+      x = S.sx + S.cw / 2; y = S.sy + S.ch * 0.45; r = S.cw * 0.24;
+      for (i = 0; i < 5 && !over; i++) over = pressable(doc.elementFromPoint(x + r * PROBE[i][0], y + r * PROBE[i][1]));
+    }
+    if (over) S.shyAt = now;
+    var shy = S.touch && now - S.shyAt < 2500;
+    if (shy !== S.shy) { S.shy = shy; paintDim(); }
+  }
   function videoPlaying() {
     var v = doc.getElementsByTagName("video"), i;      // only ever holds videos that are on the page
     for (i = 0; i < v.length; i++) if (!v[i].paused && !v[i].ended) return true;
@@ -927,13 +1018,22 @@
     if (S.typing && !isTextField(doc.activeElement)) S.typing = false;
     S.video = videoPlaying();
     S.ink = !!(doc.body && doc.body.classList.contains("inkon"));
+    shyLook(performance.now());
     paintDim();
   }
   function tidy() { if (S.mounted && !doc.hidden) look(); }
   function onFocusIn(e) { S.typing = isTextField(e.target); paintDim(); }
   function onFocusOut() { S.typing = false; paintDim(); }
   function onMove(e) {
+    var id = e.pointerId || 0;
+    // A press whose start was missed or forgotten (see dropPointers) counts again as soon as it
+    // moves, so a long stroke is never left without its fade; and a mouse that comes back with no
+    // button down has let go, whatever happened to the release.
+    if (e.buttons & 1) { if (!downs[id]) press(id, e.pointerType, isSurface(e.target)); }
+    else if (downs[id] && e.pointerType === "mouse") onUp(e);
     if (e.pointerType === "touch") return;      // a finger does not hover, so it has no "near"
+    if (e.pointerType === "mouse" && S.touch) { S.touch = false; S.shy = false; paintDim(); }
+    if (e.clientX !== S.px || e.clientY !== S.py) S.movedAt = performance.now();
     S.px = e.clientX; S.py = e.clientY; S.hasPointer = true;
   }
   function onLeave(e) { if (!e.relatedTarget) S.hasPointer = false; }
@@ -951,29 +1051,18 @@
       S.releaseTimer = 0; S.holding = false; S.stroke = false; paintDim();
     }, S.stroke ? 2000 : 500);
   }
-  // A press whose release never reaches the page (the window lost focus, a menu opened) must not
-  // leave it faded for good.
-  function dropPointers() { downs = {}; S.down = 0; release(); }
-  function onDown(e) {
-    if (e.pointerType === "mouse" && e.button) return;       // only the main button draws or drags
-    var id = e.pointerId || 0, surface = isSurface(e.target);
-    if (!downs[id]) { downs[id] = true; S.down++; }
-    if (e.pointerType === "touch" && !surface) {
-      var dx = S.sx + S.cw / 2 - e.clientX, dy = S.sy + S.ch * 0.45 - e.clientY;
-      var d = Math.sqrt(dx * dx + dy * dy);
-      if (d < S.ch * 0.6) {
-        // A finger cannot be dodged in advance. So a tap right on it gives it a friendly shove,
-        // and fades it right down for a few seconds so whatever is under it can be read.
-        if (!S.reduce) {
-          if (d < 1) { dx = 0; dy = -1; d = 1; }
-          S.vx += dx / d * 520; S.vy += dy / d * 520;
-        }
-        S.ghost = true;
-        clearTimeout(S.ghostTimer);
-        S.ghostTimer = setTimeout(function () { S.ghostTimer = 0; S.ghost = false; paintDim(); }, 7000);
-        paintDim();
-      }
-    }
+  // A press whose release never reaches the page must not leave it faded for good. When the
+  // window loses focus or the tab is hidden, forget them all. A context menu only swallows the
+  // release of the mouse press that opened it, so forget just the mouse: a finger or a pen that
+  // is still drawing stays counted.
+  function dropPointers(kind) {
+    var id;
+    for (id in downs) if (!kind || downs[id] === kind) { delete downs[id]; S.down--; }
+    if (S.down <= 0) { S.down = 0; release(); }
+  }
+  function onMenu() { dropPointers("mouse"); }
+  function press(id, kind, surface) {
+    if (!downs[id]) { downs[id] = kind || "mouse"; S.down++; }
     clearTimeout(S.releaseTimer); S.releaseTimer = 0;
     if (surface) {
       clearTimeout(S.holdTimer); S.holdTimer = 0;
@@ -985,14 +1074,41 @@
       }, 260);
     }
   }
+  function onDown(e) {
+    if (e.pointerType === "mouse" && e.button) return;       // only the main button draws or drags
+    var surface = isSurface(e.target);
+    if (e.pointerType === "touch") {
+      S.hasPointer = false;                                   // wherever the mouse was left no longer matters
+      if (!S.touch) { S.touch = true; paintDim(); }
+    }
+    if (e.pointerType === "touch" && !surface) {
+      var dx = S.sx + S.cw / 2 - e.clientX, dy = S.sy + S.ch * 0.45 - e.clientY;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d < S.ch * 0.6) {
+        // A finger cannot be dodged in advance. So a tap right on it gives it a friendly shove,
+        // and fades it right down for a few seconds so whatever is under it can be read.
+        if (!S.reduce) {
+          if (d < 1) { dx = 0; dy = -1; d = 1; }
+          S.vx += dx / d * 520; S.vy += dy / d * 520;
+          S.shovedAt = performance.now();
+        }
+        S.ghost = true;
+        clearTimeout(S.ghostTimer);
+        S.ghostTimer = setTimeout(function () { S.ghostTimer = 0; S.ghost = false; paintDim(); }, 7000);
+        paintDim();
+      }
+    }
+    press(e.pointerId || 0, e.pointerType, surface);
+  }
   function onUp(e) {
     var id = e.pointerId || 0;
+    if (e.pointerType === "pen") S.hasPointer = false;        // a lifted pen is not a mouse resting there
     if (!downs[id]) return;
     delete downs[id];
     S.down--;
     if (S.down <= 0) { S.down = 0; release(); }
   }
-  function onBlur() { S.hasPointer = false; dropPointers(); }
+  function onBlur() { S.hasPointer = false; dropPointers(""); }
   function onPlay(e) { if (e.target && e.target.tagName === "VIDEO") { S.video = true; paintDim(); } }
   function onPause(e) { if (e.target && e.target.tagName === "VIDEO") { S.video = videoPlaying(); paintDim(); } }
   function onResize() {
@@ -1003,7 +1119,7 @@
     else if (wiped) paint();        // a resized canvas is empty, and an empty frame would be a blink
   }
   function onVisibility() {
-    if (doc.hidden) { halt(); dropPointers(); }
+    if (doc.hidden) { halt(); dropPointers(""); }
     else { look(); run(); }
   }
   // A lesson video taken full screen covers everything, the hologram included. Painting a picture
@@ -1027,7 +1143,7 @@
     window[f]("pointerdown", onDown, passive);
     window[f]("pointerup", onUp, passive);
     window[f]("pointercancel", onUp, passive);
-    window[f]("contextmenu", dropPointers, passive);
+    window[f]("contextmenu", onMenu, passive);
     window[f]("blur", onBlur);
     doc.documentElement[f]("mouseleave", onLeave);
     doc[f]("focusin", onFocusIn);
@@ -1055,10 +1171,12 @@
     S.mounted = true;
     S.placed = false;
     S.ox = S.oy = S.vx = S.vy = 0;
-    S.holding = S.stroke = S.ghost = false;
+    S.holding = S.stroke = S.ghost = S.shy = false;
+    S.shyAt = -1e9;
     downs = {}; S.down = 0;
     // every mount is a fresh start for the quality, so one bad spell does not last all day
-    S.quality = S.shown = 2; S.slow = false; S.lag = 1; S.rest = 2; S.good = 0; S.climbAfter = 45; S.frames = 0;
+    S.quality = S.shown = 2; S.slow = false; S.busy = 0; S.late = 0; S.spend = 0; S.rest = 2; S.good = 0;
+    S.climbAfter = 6; S.climbedAt = -1e9; S.frames = 0; S.cost = -1;
     measure();
     wire(true);
     // what is already going on: a text box in use, a video that started before this arrived
@@ -1095,6 +1213,7 @@
     '<path class="ht-cut" d="M2.5 21.5l19-19" stroke-width="5.4"/>' +
     '<path class="ht-slash" d="M2.5 21.5l19-19" stroke-width="2.4"/></svg>';
   var baseBottom = 88;              // where the stylesheet puts the switch; read back in init()
+  var STYLES = "2";                 // which edition of the stylesheet rules this script was written for
 
   function paintButton() {
     if (!btn) return;
@@ -1201,11 +1320,12 @@
     // Everything that makes this safe lives in the stylesheet: fixed in place, never taking a
     // click. A returning visitor can be handed this script with last week's stylesheet for one
     // visit, and without those rules the layer would be a block in the page that does take
-    // clicks. The switch is styled by the same file, so ask it. No styles, no hologram.
+    // clicks. The switch is styled by the same file, and that file says which edition of the
+    // rules it holds (--holo-css), so ask it. No styles, or older ones, no hologram.
     var styled = false;
     try {
       var cs = window.getComputedStyle(btn);
-      styled = cs.position === "fixed";
+      styled = cs.position === "fixed" && String(cs.getPropertyValue("--holo-css")).replace(/\s/g, "") === STYLES;
       if (styled) baseBottom = Math.round(parseFloat(cs.bottom)) || 88;
     } catch (e) {}
     if (!styled) {
@@ -1214,6 +1334,9 @@
       S.dead = true;
       return;
     }
+    // A device with nothing to hover with is used by finger from the start. After that the last
+    // thing that touched the screen decides: a finger makes it pale and shy, a mouse brings it back.
+    try { S.touch = !!(window.matchMedia && window.matchMedia("(hover: none)").matches); } catch (e) {}
     S.on = wantOn(pref(), S.plain);
     paintButton();
     placeButton();
@@ -1246,6 +1369,8 @@
       isSurface: isSurface,
       wantOn: wantOn,
       judge: judge,
+      lively: lively,
+      pressable: pressable,
       tidy: tidy,
       running: running,
       placeButton: placeButton,

@@ -1318,20 +1318,25 @@ footer{background:var(--purple-dark);color:#cfc6ee;text-align:center;padding:20p
    The layer sits above the page and the purple bar, but below every dialog, the toast, the
    install bar and Sprout's chat. Its switch is a different matter: it has to stay pressable, so
    it sits above the install bar, and js/hologram.js lifts it clear of that bar instead.
-   js/hologram.js will not show anything unless these rules have arrived, so do not rename
-   .holo-toggle or take away its position:fixed. */
+   js/hologram.js will not show anything unless these rules have arrived: it looks for the
+   switch being position:fixed and for --holo-css on it, which says which edition of these rules
+   this is. Change that number only together with STYLES in js/hologram.js. */
 .holo-layer{position:fixed;top:0;right:0;bottom:0;left:0;z-index:90;pointer-events:none;overflow:hidden;
   contain:strict;opacity:1;transition:opacity .45s ease}
 .holo-canvas{position:absolute;left:0;top:0;display:block;pointer-events:none;will-change:transform}
-/* A mouse can be dodged, a finger cannot. Where there is no mouse it is paler all the time, so
-   the words it drifts across stay readable (measured on a phone: at .7 no word under it falls
-   below 3 to 1 against the page; at full strength one word in five did). */
-@media (hover: none){.holo-layer{opacity:.7}}
+/* A mouse can be dodged, a finger cannot. While it is being used by finger (js/hologram.js adds
+   .holo-touch) it is paler all the time. Measured on lesson pages and the book reader, phone
+   and tablet: at this strength dark body text under it stays above 4 to 1 against the page, and
+   the site's smaller grey text stays close to 3 to 1, dipping under for a moment as the seedling
+   crosses a word. At full strength one word in five fell under. This rule must stay above the
+   .holo-dim rule, which has to win. */
+.holo-layer.holo-touch{opacity:.45}
 /* Fade right down while a child is typing, drawing or dragging, watching a lesson video, has
-   tapped it, or has the writing pen switched on. */
+   tapped it, or has the writing pen switched on; and, on a touch screen, while it is over
+   anything that can be pressed. */
 .holo-layer.holo-dim,body.inkon .holo-layer{opacity:.2}
 /* Its switch: small, bottom left, level with Sprout's chat button on the other side. */
-.holo-toggle{position:fixed;left:16px;left:max(16px, env(safe-area-inset-left));bottom:88px;z-index:940;
+.holo-toggle{--holo-css:2;position:fixed;left:16px;left:max(16px, env(safe-area-inset-left));bottom:88px;z-index:940;
   width:44px;height:44px;border-radius:50%;padding:0;border:2px solid #fff;color:#fff;
   background:#7c5cbf linear-gradient(135deg,#2ec4b6,#7c5cbf 58%,#ff6b9d);
   box-shadow:0 6px 16px rgba(45,42,74,.28);display:flex;align-items:center;justify-content:center;
@@ -1348,6 +1353,9 @@ footer{background:var(--purple-dark);color:#cfc6ee;text-align:center;padding:20p
 .holo-toggle:not(.is-on) .ht-strut{display:none}
 .holo-toggle:not(.is-on) .ht-slash{display:block}
 .holo-toggle:not(.is-on) .ht-cut{display:block;stroke:#fff}
+/* Someone who asked their device for more contrast finds it switched off. Draw that pale off
+   look in the page's ink, so the one sign of it they get is easy to see. */
+@media (prefers-contrast: more){.holo-toggle:not(.is-on){border-color:var(--ink);color:var(--ink)}}
 /* Forced colours throws away background pictures, which would leave the switch see-through. */
 @media (forced-colors: active){
   .holo-toggle,.holo-toggle:not(.is-on){background:ButtonFace;color:ButtonText;border-color:ButtonText}

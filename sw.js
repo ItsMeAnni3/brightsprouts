@@ -1,7 +1,7 @@
 // BrightSprouts Academy — service worker.
 // Makes the installed app open instantly and keep working with no internet.
 // Bump CACHE whenever you deploy so users pick up the new version.
-const CACHE = "brightsprouts-v63";
+const CACHE = "brightsprouts-v64";
 
 const PRECACHE = [
   "./",
@@ -129,6 +129,9 @@ self.addEventListener("install", (e) => {
     // copy. Without it a host that lets css and js be kept for a week (see .htaccess) would fill
     // this new cache with last week's files, and bumping CACHE would not deliver the deploy.
     // An unchanged file still costs only a tiny "not modified" answer.
+    // This relies on sw.js reaching the server after the files it lists. The deploy uploads in
+    // path order (css/ and js/ before index.html before sw.js), so it does. Keep it that way: a
+    // new worker that installs against half-uploaded files stores the old ones.
     await Promise.all(PRECACHE.map((url) => c.add(new Request(url, { cache: "no-cache" })).catch(() => {})));
     self.skipWaiting();
   })());
