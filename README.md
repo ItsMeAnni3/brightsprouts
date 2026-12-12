@@ -151,6 +151,47 @@ The app is built to keep that as small as possible: the microphone is never on a
 
 Browsers without speech recognition (Firefox, some in-app browsers) simply don't show the microphone button — typing still works everywhere. To remove the feature entirely, delete the `sb-mic` button from `js/sprout-bot.js`.
 
+## ✨ The floating hologram
+
+A small "4D hologram" drifts slowly around the screen on every page of the app: a **tesseract**
+(the four dimensional cousin of a cube) turning itself inside out around the BrightSprouts seedling,
+beamed up from a little projector. The cube inside a cube is not a trick drawing. It is a real
+four dimensional shape, rotated in four dimensions and then flattened twice to reach the screen,
+the same way a shadow flattens a 3D object. The colour of each edge shows how far along the fourth
+direction it currently is.
+
+It sits on a **transparent layer** over the page, and it is built to be lived with on a reading site:
+
+| Behaviour | Why |
+|---|---|
+| Never takes a click or a tap | The layer is `pointer-events: none`, so every button, link and drawing surface underneath works as if it were not there |
+| Steps aside from the mouse | So it is not left sitting on the thing a child is trying to read or press. A word right under the seedling or a thick edge is hidden for the second or two it takes to drift past |
+| Paler when it is used by finger | A finger cannot be dodged. From the first touch it is under half strength (0.45): measured on lesson pages and the book reader, phone and tablet, dark body text under it stays above 4 to 1 and the smaller grey text stays close to 3 to 1. A mouse moving brings it back to full strength. A tap on it also fades it right down for about seven seconds |
+| Shy of buttons when it is used by finger | The layer never takes a tap, so a child poking at it would press whatever is underneath. So whenever its middle is over something that can be pressed it fades right down by itself, and stays down for a couple of seconds after. On screens that are mostly buttons (the lesson list, the story library) that is most of the time; on reading pages it is not |
+| Fades right down while typing, writing or drawing (with a finger, the mouse or the pen), dragging, or watching a lesson video | Those need full attention. It stays quiet for two seconds after the last stroke, so handwriting gets one calm spell instead of a blink per stroke |
+| One small round button, bottom left, switches it off | The choice is remembered in that browser (`localStorage` key `bs_holo`). The button is the first Tab stop on the page and lifts itself clear of the "install the app" bar wherever the screen has room for both (on a very short screen it keeps off the purple bar and overlaps a corner of the install bar instead) |
+| Off by default for anyone whose device asks for **reduced motion**, **forced colours** or **more contrast** | If they switch it on under reduced motion they get a still picture parked above the button (beside it on a screen too short for that), never an animation. Changing the device setting while the page is open is followed straight away |
+| Never flashes | The shimmer stays within a few percent of brightness. `audit_holo.html` measures this frame by frame |
+| Paints about 30 times a second when calm and 15 while faded | Battery, and room for the page's own animations. While it materialises, or steps aside from a mouse that is really moving, it paints faster (60 a second on an ordinary screen, never more than about 80) on a device that finds that easy. It does not paint at all when the tab is hidden or a video is full screen |
+| Backs off on a slow device or a busy page | It times what each of its frames costs the page. Past two fifths of the page's time it paints half as often, then draws a plainer picture, one step at a time, and it climbs back when there is room. It is not fooled by a screen that refreshes 30, 40 or 144 times a second |
+| Shows nothing at all unless its own edition of the styles arrived with it | A browser holding last week's stylesheet gets the page exactly as it was |
+| Does not print | Worksheets stay clean |
+
+Everything is in `js/hologram.js` (the art first, then the code that floats it), with its styles in
+the "floating hologram" block of `css/styles.css`. It draws on one small canvas, uses no images and
+makes no network requests, so it works offline like the rest of the app. `audit_holo.html` checks
+the maths, the picture, the flash limits, the fading, the pacing and the wiring in about half a
+minute.
+
+Stepping aside from the mouse, and the fades for drawing, holding and tapping, listen for pointer
+events, which every browser since 2020 sends. On an older one (Safari 12 and before) it still
+drifts, fades for typing and video, and is shy of buttons; it just cannot tell where a pointer is.
+
+**To remove it entirely:** delete the `js/hologram.js` script tag from `index.html` and its line in
+`sw.js`. **To have it off until a family asks for it:** in `js/hologram.js`, change the body of
+`wantOn` to `return p === "1";`. **To let it show over buttons on touch screens as well:** set
+`SHY_ON_TOUCH` to `false` near the top of the second half of `js/hologram.js`.
+
 ## 📁 Files
 
 ```

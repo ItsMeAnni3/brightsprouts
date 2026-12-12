@@ -1312,6 +1312,58 @@ footer{background:var(--purple-dark);color:#cfc6ee;text-align:center;padding:20p
 @keyframes ws-shadowp{0%,100%{transform:scaleX(1);opacity:.18}50%{transform:scaleX(.8);opacity:.1}}
 @media print{.ws-stage{display:none!important}}
 
+/* ============ The floating hologram (js/hologram.js) ============ */
+/* A transparent layer over the whole page. It can never take a click: pointer-events is off on
+   the layer and on the canvas, so whatever is underneath behaves as if this were not here.
+   The layer sits above the page and the purple bar, but below every dialog, the toast, the
+   install bar and Sprout's chat. Its switch is a different matter: it has to stay pressable, so
+   it sits above the install bar, and js/hologram.js lifts it clear of that bar instead.
+   js/hologram.js will not show anything unless these rules have arrived: it looks for the
+   switch being position:fixed and for --holo-css on it, which says which edition of these rules
+   this is. Change that number only together with STYLES in js/hologram.js. */
+.holo-layer{position:fixed;top:0;right:0;bottom:0;left:0;z-index:90;pointer-events:none;overflow:hidden;
+  contain:strict;opacity:1;transition:opacity .45s ease}
+.holo-canvas{position:absolute;left:0;top:0;display:block;pointer-events:none;will-change:transform}
+/* A mouse can be dodged, a finger cannot. While it is being used by finger (js/hologram.js adds
+   .holo-touch) it is paler all the time. Measured on lesson pages and the book reader, phone
+   and tablet: at this strength dark body text under it stays above 4 to 1 against the page, and
+   the site's smaller grey text stays close to 3 to 1, dipping under for a moment as the seedling
+   crosses a word. At full strength one word in five fell under. This rule must stay above the
+   .holo-dim rule, which has to win. */
+.holo-layer.holo-touch{opacity:.45}
+/* Fade right down while a child is typing, drawing or dragging, watching a lesson video, has
+   tapped it, or has the writing pen switched on; and, on a touch screen, while it is over
+   anything that can be pressed. */
+.holo-layer.holo-dim,body.inkon .holo-layer{opacity:.2}
+/* Its switch: small, bottom left, level with Sprout's chat button on the other side. */
+.holo-toggle{--holo-css:2;position:fixed;left:16px;left:max(16px, env(safe-area-inset-left));bottom:88px;z-index:940;
+  width:44px;height:44px;border-radius:50%;padding:0;border:2px solid #fff;color:#fff;
+  background:#7c5cbf linear-gradient(135deg,#2ec4b6,#7c5cbf 58%,#ff6b9d);
+  box-shadow:0 6px 16px rgba(45,42,74,.28);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:transform .12s}
+.holo-toggle:hover{transform:scale(1.08)}
+/* Three bands, white then dark then white, so the ring shows on the pale page and on the purple
+   footer alike. This is the first stop for the Tab key, so it has to be easy to see. */
+.holo-toggle:focus-visible{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 8px #fff}
+.holo-toggle svg{width:26px;height:26px;display:block}
+.holo-toggle .ht-slash,.holo-toggle .ht-cut{display:none}
+.holo-toggle:not(.is-on){background:#fff;color:#8a86a8;border-color:#d9d4ee;box-shadow:0 3px 10px rgba(45,42,74,.16)}
+.holo-toggle:not(.is-on):focus-visible{box-shadow:0 0 0 8px #fff}
+/* Off: the corner struts go, and one bold stroke crosses the cube with a gap cut either side. */
+.holo-toggle:not(.is-on) .ht-strut{display:none}
+.holo-toggle:not(.is-on) .ht-slash{display:block}
+.holo-toggle:not(.is-on) .ht-cut{display:block;stroke:#fff}
+/* Someone who asked their device for more contrast finds it switched off. Draw that pale off
+   look in the page's ink, so the one sign of it they get is easy to see. */
+@media (prefers-contrast: more){.holo-toggle:not(.is-on){border-color:var(--ink);color:var(--ink)}}
+/* Forced colours throws away background pictures, which would leave the switch see-through. */
+@media (forced-colors: active){
+  .holo-toggle,.holo-toggle:not(.is-on){background:ButtonFace;color:ButtonText;border-color:ButtonText}
+  .holo-toggle:not(.is-on) .ht-cut{stroke:ButtonFace}
+}
+@media (prefers-reduced-motion: reduce){.holo-layer,.holo-toggle{transition:none}}
+@media print{.holo-layer,.holo-toggle{display:none!important}}
+
 /* ============ The Globe ============ */
 .globewrap{display:grid;grid-template-columns:1fr 320px;gap:20px;margin-top:16px;align-items:start}
 .globestage{background:radial-gradient(circle at 50% 40%,#eaf3ff,#dbe7fb);border-radius:var(--radius);

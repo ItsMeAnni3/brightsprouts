@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Floating hologram audit</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<!-- Permanent audit for the floating hologram (js/hologram.js). Dev-only.
+
+     "Does it look nice" cannot be checked by a machine. What can be checked is every promise the
+     hologram makes about NOT getting in the way, plus the one claim it makes about maths:
+
+       1. the tesseract is a real one, and the picture that is drawn is that tesseract: the corners
+          the drawing code puts on screen are compared with this page's own 4D arithmetic
+       2. the art keeps its contract: nothing at boot 0, no visible box, same input same pixels,
+          canvas state handed back untouched, no crash on odd input
+       3. it never flashes: brightness is measured frame by frame, calm, excited, and while the
+          quality slides from one level to the next
+       4. the page shows through it, the projector included
+       5. the layer can never take a click, and a button underneath still works
+       6. it stays on screen whatever the mouse does, and it dodges the mouse
+       7. it keeps quiet when it should: the fade is measured as a real opacity, for typing,
+          drawing, a held finger, a tap, a video and the pen, and each one lets go again; used by
+          finger it is paler, and shy of anything that can be pressed
+       8. it looks after the device: a paced loop, a pause when hidden, and a judge of slowness
+          that is run on a pretend clock against screens from 24 to 144 refreshes a second, late
+          timers, heavy pages and a chasing mouse: never fooled by the screen, steps down one
+          step at a time when the page is kept busy, and climbs back when there is room
+       9. the switch works, tells the truth, remembers, and stops the animation loop
+      10. it keeps clear of the rest of the page: the install bar, a very short screen, a first
+          visit's welcome, and a stylesheet that is missing or out of date
+      11. it is wired into the app: index.html, the service worker, the print rule
+
+     Each check is written so that it fails if the promise is broken. A check that cannot fail
+     is worse than no check, because it says ALL PASS about something nobody looked at.
+
+     Written without em dashes. -->
+<div class="topbar" style="position:static"><p class="logo">audit</p></div>
+<button id="under" style="position:fixed;left:calc(50% - 80px);top:45%;width:160px;height:60px">under</button>
+<pre id="results" style="position:relative;z-index:1000;background:#fff;padding:10px;margin:10px">running...</pre>
+<script src="js/hologram.js"></script>
+<script>
+window.onerror = function (m, s, l) {
+  document.getElementById("results").textContent = "SCRIPT ERROR: " + m + " (line " + l + ")";
+};
+window.addEventListener("load", function () {
+  var out = [], fails = 0;
+  function ok(c, m) { if (!c) { fails++; out.push("FAIL: " + m); } else out.push("ok:   " + m); }
+  function paint() {
+    document.getElementById("results").textContent =
+      (fails === 0 ? "ALL PASS (" + out.length + " checks)" : (fails + " FAILURES")) + "\n\n" + out.join("\n");
+  }
+  function wait(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+
+  // The audit shares localStorage with the real site on a developer's machine. Put the family's
+  // own choice back when it is done.
+  var savedPref = null;
+  try { savedPref = localStorage.getItem("bs_holo"); } catch (e) {}
+  function restorePref() {
+    try { if (savedPref === null) localStorage.removeItem("bs_holo"); else localStorage.setItem("bs_holo", savedPref); } catch (e) {}
+  }
+
+  ok(typeof Hologram === "object" && Hologram._test, "js/hologram.js defines Hologram");
+  var T = Hologram._test, A = T.art, M = A._test, S = T.state;
+  ok(!!T.button(), "the stylesheet arrived, so the switch is on the page");
+  // From here on the audit mounts and unmounts it by hand. Switching it off first means the
+  // hologram's own delayed start cannot fire half way through and muddle the checks.
+  Hologram.off();
+  var realReduce = S.reduce;
+  var i;
+
+  // ---------- 1. the tesseract is real, and it is what gets drawn ----------
+  var V = M.VERTS, E = M.EDGES;
+  ok(V.length === 16, "16 corners (" + V.length + ")");
+  ok(V.every(function (v) { return v.length === 4 && v.every(function (c) { return c === 1 || c === -1; }); }),
+     "every corner is at plus or minus 1 on all four axes");
+  ok(Object.keys(V.reduce(function (m, v) { m[v.join(",")] = 1; return m; }, {})).length === 16, "no corner is listed twice");
+  ok(E.length === 32, "32 edges (" + E.length + ")");
+  ok(E.every(function (e) {
+    var a = V[e[0]], b = V[e[1]], diff = 0;
+    for (var n = 0; n < 4; n++) if (a[n] !== b[n]) diff++;
+    return diff === 1;
+  }), "every edge joins two corners that differ on exactly one axis");
+  ok(Object.keys(E.reduce(function (m, e) { m[Math.min(e[0], e[1]) + "-" + Math.max(e[0], e[1])] = 1; return m; }, {})).length === 32,
+     "no edge is listed twice");
+  var degree = V.map(function () { return 0; });
+  E.forEach(function (e) { degree[e[0]]++; degree[e[1]]++; });
+  ok(degree.every(function (d) { return d === 4; }), "four edges meet at every corner (a cube has three)");
+
+  function len(v) { return Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3]); }
+  var planes = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]], worst = 0, fresh = true, back = 0;
+  planes.forEach(function (p) {
+    [0.3, 1.1, 2.9, -4.4].forEach(function (ang) {
+      V.forEach(function (v) {
+        var r = M.rot4(v, p[0], p[1], ang);
+        if (r === v) fresh = false;
+        worst = Math.max(worst, Math.abs(len(r) - 2));
+        var full = M.rot4(v, p[0], p[1], Math.PI * 2);
+        for (var n = 0; n < 4; n++) back = Math.max(back, Math.abs(full[n] - v[n]));
+      });
+    });
+  });
+  ok(worst < 1e-9, "a 4D rotation never stretches a corner, in any of the six planes (worst " + worst.toExponential(1) + ")");
+  ok(fresh, "rot4 returns a new point and leaves the original alone");
+  ok(back < 1e-9, "a full turn brings every corner home");
+  var w0 = M.rot4([1, 1, 1, 1], 0, 3, 0.7);
+  ok(Math.abs(w0[3] - 1) > 0.05 && Math.abs(w0[1] - 1) < 1e-12 && Math.abs(w0[2] - 1) < 1e-12,
+     "turning in the x-w plane moves a corner along the fourth axis and leaves y and z alone");
+
+  // Now the picture itself. This page works out where every corner should land with its own
+  // arithmetic, written out here and borrowing nothing from the drawing code: its own rotation,
+  // its own idea of how fast each turn goes, its own camera. Turn in x-w, turn in y-w, flatten
+  // along w, turn by the camera, flatten along z. M.corners() runs the code the drawing really
+  // uses. If someone takes the fourth dimension out of the drawing, or changes how it turns,
+  // these two stop agreeing, and the change has to be made here as well, on purpose.
+  function turn(v, a, b, ang) { var r = v.slice(), c = Math.cos(ang), sn = Math.sin(ang); r[a] = v[a] * c - v[b] * sn; r[b] = v[a] * sn + v[b] * c; return r; }
+  function myXW(t) { var a = t * 0.34; return a - 0.175 * Math.sin(4 * a); }   // all the way round, lingering at the four cube-in-cube poses
+  function myYW(t) { return 0.30 * Math.sin(t * 0.23); }                        // a slow rock
+  var EYE4 = 3.2, EYE3 = 6.2, SCALE = 31, MIDX = 120, MIDY = 126;
+  function mine(v, t, yaw, pitch) {
+    var r = turn(turn(v, 0, 3, myXW(t)), 1, 3, myYW(t));
+    var k4 = EYE4 / (EYE4 - r[3]);
+    var x = r[0] * k4, y = r[1] * k4, z = r[2] * k4;
+    var x1 = x * Math.cos(yaw) + z * Math.sin(yaw), z1 = -x * Math.sin(yaw) + z * Math.cos(yaw);
+    var y1 = y * Math.cos(pitch) - z1 * Math.sin(pitch), z2 = y * Math.sin(pitch) + z1 * Math.cos(pitch);
+    var k = EYE3 / (EYE3 - z2);
+    return { x: MIDX + x1 * k * SCALE, y: MIDY - y1 * k * SCALE, w: r[3] };
+  }
+  // where the camera looks from while it is moving, and how far a lean may swing it
+  function myYaw(t, tiltX) { return 0.40 * Math.sin(t * 0.19) + tiltX * 0.2; }
+  function myPitch(t, tiltY) { return 0.30 + 0.05 * Math.sin(t * 0.13) + tiltY * 0.12; }
+  var apart = 0, wApart = 0;
+  [[0, 0, 0], [1.3, 0.2, 0.3], [7.7, -0.4, 0.35], [33.3, 0.55, 0.1], [600.5, 0.1, 0.42]].forEach(function (c) {
+    var got = M.corners(c[0], c[1], c[2]);
+    V.forEach(function (v, n) {
+      var want = mine(v, c[0], c[1], c[2]);
+      apart = Math.max(apart, Math.abs(got[n].x - want.x), Math.abs(got[n].y - want.y));
+      wApart = Math.max(wApart, Math.abs(got[n].w * 1.5 - want.w));
+    });
+  });
+  ok(apart < 0.01, "the corners the drawing code puts on screen are where 4D arithmetic says they belong (worst " + apart.toExponential(1) + "px)");
+  ok(wApart < 1e-4, "and each one's place along the fourth axis, which sets its colour, is the true one");
+  ok(Math.abs(M.turnXW(10) - M.turnXW(0)) > 1 && Math.abs(M.turnYW(3) - M.turnYW(0)) > 0.05, "both turns through the fourth dimension really advance with time");
+  var backwards = 0, lingering = 0, steps4 = 0;
+  for (i = 0; i < 6000; i++) {
+    var da = M.turnXW((i + 1) * 0.01) - M.turnXW(i * 0.01);
+    if (da <= 0) backwards++;
+    var q4 = M.turnXW(i * 0.01) % (Math.PI / 2);
+    if (Math.min(q4, Math.PI / 2 - q4) < 0.35) lingering++;
+    steps4++;
+  }
+  ok(backwards === 0, "the big turn never stops and never goes backwards");
+  ok(lingering / steps4 > 0.55, "and it spends most of its time near the cube inside a cube pose (" + Math.round(100 * lingering / steps4) + "% of a minute, where a steady turn would give 45%)");
+  var flat = M.corners(0, 0, 0);
+  // corner 7 is (1,1,1,-1) and corner 15 is (1,1,1,1): the same corner of the two "cubes"
+  ok(V[7].join() === "1,1,1,-1" && V[15].join() === "1,1,1,1" &&
+     Math.abs(flat[7].x - M.CX) < 0.75 * Math.abs(flat[15].x - M.CX),
+     "seen straight on, the far cube along w is drawn smaller than the near one: the cube inside the cube");
+
+  // ---------- 2. the art keeps its contract ----------
+  var W = 240, H = 300, DPR = 2;
+  var cv = document.createElement("canvas"); cv.width = W * DPR; cv.height = H * DPR;
+  var cx = cv.getContext("2d", { willReadFrequently: true });
+  function O(o) { var d = { tiltX: 0, tiltY: 0, energy: 0, quality: 2, still: false, boot: 1 }; for (var k in (o || {})) d[k] = o[k]; return d; }
+  function draw(t, o) {
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    A.draw(cx, t, O(o));
+    return cx.getImageData(0, 0, cv.width, cv.height).data;
+  }
+  function inked(d) { var n = 0; for (var p = 3; p < d.length; p += 4) if (d[p] > 0) n++; return n; }
+  function borderMax(d) {
+    var m = 0, w = cv.width, h = cv.height, x, y;
+    for (x = 0; x < w; x++) { m = Math.max(m, d[x * 4 + 3], d[((h - 1) * w + x) * 4 + 3]); }
+    for (y = 0; y < h; y++) { m = Math.max(m, d[(y * w) * 4 + 3], d[(y * w + w - 1) * 4 + 3]); }
+    return m;
+  }
+
+  ok(inked(draw(3, { boot: 0 })) === 0, "boot 0 paints nothing at all");
+  var full = draw(3, {});
+  ok(inked(full) > 100000, "boot 1 paints the whole picture (" + inked(full) + " pixels)");
+  // its parts, each looked for where it belongs (art units are 240 by 300; this canvas is twice that)
+  function count(d, x0, y0, x1, y1, test) {
+    var n = 0, x, y, p;
+    for (y = y0 * DPR; y < y1 * DPR; y++) for (x = x0 * DPR; x < x1 * DPR; x++) { p = (y * cv.width + x) * 4; if (test(d[p], d[p + 1], d[p + 2], d[p + 3])) n++; }
+    return n;
+  }
+  var green = count(full, 80, 85, 160, 150, function (r, g, b, a) { return a > 90 && g > r + 25 && g > b + 5; });
+  ok(green > 1500, "the seedling is there: green leaves and a stem in the middle of the cage (" + green + " green pixels)");
+  var beam = count(full, 100, 222, 140, 252, function (r, g, b, a) { return a > 40 && b > r + 15; });
+  ok(beam > 2500, "the beam is there: blue light between the cage and the projector (" + beam + " pixels)");
+  var half = inked(draw(3, { boot: 0.4 }));
+  ok(half > 0 && half < inked(full), "half way through booting there is less of it than when finished");
+  [0, 0.5, 1, 1.5, 2].forEach(function (q) { ok(inked(draw(5, { quality: q })) > 60000, "quality " + q + " still paints the whole picture"); });
+  ok(inked(draw(5, { still: true })) > 100000, "the still (reduced motion) pose paints the whole picture");
+  var cheap = draw(5, { quality: 0 }), dear = draw(5, { quality: 2 }), sumCheap = 0, sumDear = 0;
+  for (i = 3; i < dear.length; i += 4) { sumCheap += cheap[i]; sumDear += dear[i]; }
+  ok(sumCheap < sumDear * 0.97, "and the plainest picture really is less paint than the full one (" + Math.round(100 * sumCheap / sumDear) + "%)");
+
+  // The drawing must use the corners checked above, while it is moving and leaning as well as
+  // in the still pose. Record what it really paints: every dot, and every straight line it
+  // strokes with the colour it was stroked in. Then, with this page's own arithmetic, look for a
+  // dot at each of the sixteen corners and a line along each of the thirty two edges, and for
+  // nothing joining two corners that is not an edge.
+  function record(t, o) {
+    var log = { arcs: [], lines: [], fills: [] }, path = [], cur = null;
+    var real = { arc: cx.arc, moveTo: cx.moveTo, lineTo: cx.lineTo, beginPath: cx.beginPath, stroke: cx.stroke, fill: cx.fill };
+    cx.beginPath = function () { path = []; cur = null; return real.beginPath.apply(this, arguments); };
+    cx.moveTo = function (x, y) { cur = [x, y]; return real.moveTo.apply(this, arguments); };
+    cx.lineTo = function (x, y) { if (cur) path.push([cur[0], cur[1], x, y]); cur = [x, y]; return real.lineTo.apply(this, arguments); };
+    cx.arc = function (x, y) { log.arcs.push([x, y]); return real.arc.apply(this, arguments); };
+    cx.stroke = function () { for (var n = 0; n < path.length; n++) log.lines.push({ seg: path[n], colour: String(cx.strokeStyle) }); return real.stroke.apply(this, arguments); };
+    cx.fill = function () { log.fills.push({ sides: path.length, alpha: cx.globalAlpha }); return real.fill.apply(this, arguments); };
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    try { A.draw(cx, t, O(o)); } finally { for (var k in real) delete cx[k]; }
+    return log;
+  }
+  function cornerAt(pts, x, y) { for (var n = 0; n < 16; n++) if (Math.abs(pts[n].x - x) < 0.02 && Math.abs(pts[n].y - y) < 0.02) return n; return -1; }
+  var isEdge = {};
+  E.forEach(function (e) { isEdge[Math.min(e[0], e[1]) + "-" + Math.max(e[0], e[1])] = true; });
+  var poses = [[12.5, { still: true }, 0.30, 0.30]];                     // the still pose looks from yaw 0.30, pitch 0.30
+  [[3.3, 0, 0], [21.7, 0.8, -0.6], [140.2, -1, 1], [333.3, 0.4, 0.9]].forEach(function (c) {
+    poses.push([c[0], { tiltX: c[1], tiltY: c[2] }, myYaw(c[0], c[1]), myPitch(c[0], c[2])]);
+  });
+  var dotsOk = 0, edgesOk = 0, strays = 0, colours = 0, coldHot = 0;
+  poses.forEach(function (c) {
+    var log = record(c[0], c[1]), pts = V.map(function (v) { return mine(v, c[0], c[2], c[3]); }), found = 0, seen = {}, tint = {}, n = 0, k;
+    pts.forEach(function (p) { if (log.arcs.some(function (q) { return Math.abs(q[0] - p.x) < 0.02 && Math.abs(q[1] - p.y) < 0.02; })) found++; });
+    if (found === 16) dotsOk++;
+    var hi = null, lo = null;
+    log.lines.forEach(function (l) {
+      var p = cornerAt(pts, l.seg[0], l.seg[1]), q = cornerAt(pts, l.seg[2], l.seg[3]);
+      if (p < 0 || q < 0 || p === q) return;
+      k = Math.min(p, q) + "-" + Math.max(p, q);
+      if (!isEdge[k]) { strays++; return; }
+      seen[k] = true; tint[l.colour] = true;
+      var w = pts[p].w + pts[q].w;
+      if (!hi || w > hi.w) hi = { w: w, colour: l.colour };
+      if (!lo || w < lo.w) lo = { w: w, colour: l.colour };
+    });
+    for (k in seen) n++;
+    if (n === 32) edgesOk++;
+    n = 0; for (k in tint) n++;
+    if (n >= 6) colours++;
+    if (hi && lo && hi.colour !== lo.colour) coldHot++;
+  });
+  ok(dotsOk === poses.length, "still, moving and leaning: a dot of light at every one of the sixteen corners this page worked out for itself (" + dotsOk + " of " + poses.length + " poses)");
+  ok(edgesOk === poses.length, "and a line stroked along every one of the thirty two edges (" + edgesOk + " of " + poses.length + " poses)");
+  ok(strays === 0, "and never a line between two corners that is not an edge (" + strays + ")");
+  ok(colours === poses.length && coldHot === poses.length, "the edges are coloured by how far along the fourth axis they are: many colours, and the nearest and furthest never the same");
+  // the leaves are tinted, never painted solid
+  var leaves = record(5, {}).fills.filter(function (q) { return q.sides > 8; });
+  ok(leaves.length >= 2 && leaves.every(function (q) { return q.alpha > 0.3 && q.alpha < 0.7; }),
+     "the two leaf blades are filled at well under full strength, so they are tinted glass (" + leaves.map(function (q) { return q.alpha.toFixed(2); }).join(", ") + ")");
+
+  var edge = 0;
+  for (i = 0; i < 60; i++) {
+    edge = Math.max(edge, borderMax(draw(i * 1.37, { tiltX: Math.sin(i), tiltY: Math.cos(i * 1.7), energy: i % 2, quality: (i % 5) / 2 })));
+  }
+  ok(edge === 0, "the outer edge of its box is always fully transparent, so it never shows as a rectangle (max alpha " + edge + ")");
+
+  var p1 = draw(7.77, { tiltX: 0.3, energy: 0.5 }), copy = new Uint8ClampedArray(p1);
+  draw(1.23, {});
+  var p2 = draw(7.77, { tiltX: 0.3, energy: 0.5 }), same = true;
+  for (i = 0; i < p2.length; i++) if (p2[i] !== copy[i]) { same = false; break; }
+  ok(same, "same time and same settings give exactly the same pixels (no hidden randomness)");
+
+  cx.setTransform(1.5, 0, 0, 1.5, 3, 4); cx.globalAlpha = 0.5; cx.lineWidth = 3.5; cx.fillStyle = "#123456";
+  cx.strokeStyle = "#654321"; cx.globalCompositeOperation = "source-over"; cx.lineCap = "butt"; cx.lineJoin = "miter";
+  A.draw(cx, 2, O({}));
+  var tr = cx.getTransform();
+  ok(cx.globalAlpha === 0.5 && cx.lineWidth === 3.5 && cx.fillStyle === "#123456" && cx.strokeStyle === "#654321" &&
+     cx.globalCompositeOperation === "source-over" && cx.lineCap === "butt" && cx.lineJoin === "miter" &&
+     tr.a === 1.5 && tr.d === 1.5 && tr.e === 3 && tr.f === 4,
+     "the canvas settings are handed back exactly as they were found");
+  cx.globalAlpha = 1;
+
+  var threw = null;
+  try {
+    [[1e6, {}], [0, {}], [3, { tiltX: 1, tiltY: 1 }], [3, { tiltX: -1, tiltY: -1 }], [3, { boot: 0.001 }],
+     [3, { energy: 1, quality: 0 }], [123456.789, { still: true }], [3, { quality: -4 }], [3, { quality: 99 }],
+     [3, { quality: "x" }], [3, { energy: NaN, tiltX: NaN }]].forEach(function (c) {
+      var d = draw(c[0], c[1]);
+      if (borderMax(d) !== 0) throw new Error("edge not clear at t=" + c[0]);
+    });
+    A.draw(cx, 3, {});                       // a caller that forgets every setting
+  } catch (e) { threw = e; }
+  ok(!threw, "odd inputs (huge time, full tilt, a sliver of boot, nonsense settings, none at all) neither crash nor spill" + (threw ? ": " + threw.message : ""));
+
+  // ---------- 3. it never flashes ----------
+  // Mean brightness of the whole picture, frame by frame at 60 frames a second. Nothing here is
+  // allowed to change it by more than 4% from one frame to the next. Guidance on flashing treats a
+  // swing of 10% as the start of a flash, so this is well inside it, and it is tight on purpose:
+  // while this was being built, one opacity value that strayed a hair above 1 washed out half the
+  // picture for single frames, a 7% jolt that a 10% limit would have waved through.
+  var LIMIT = 0.04;
+  function brightness(d) {
+    var sum = 0;
+    for (var p = 0; p < d.length; p += 4) sum += (0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2]) * d[p + 3] / 255;
+    return sum / (d.length / 4) / 255;
+  }
+  // Brightness is an average over the whole box, so it is measured on a canvas at plain 1x size:
+  // the answer is the same and thousands of frames take seconds instead of a minute.
+  var sm = document.createElement("canvas"); sm.width = W; sm.height = H;
+  var sx = sm.getContext("2d", { willReadFrequently: true });
+  function drawSmall(t, o) {
+    sx.setTransform(1, 0, 0, 1, 0, 0); sx.clearRect(0, 0, W, H);
+    A.draw(sx, t, O(o));
+    return sx.getImageData(0, 0, W, H).data;
+  }
+  function swing(a, b) { return Math.abs(a - b) / Math.max(a, b, 0.02); }
+  function flash(secs, o, from, fps) {
+    var prev = null, big = 0, worstSwing = 0;
+    fps = fps || 60;
+    var n = Math.round(secs * fps);
+    for (var f = 0; f < n; f++) {
+      var m = brightness(drawSmall((from || 0) + f / fps, o));
+      if (prev !== null) {
+        var sw = swing(m, prev);
+        if (sw > worstSwing) worstSwing = sw;
+        if (sw > LIMIT) big++;
+      }
+      prev = m;
+    }
+    return { big: big, worst: worstSwing };
+  }
+  var calm = flash(30, {}), excited = flash(15, { energy: 1 }), midq = flash(10, { quality: 1 }), lowq = flash(10, { quality: 0, energy: 1 });
+  var late = flash(8, { energy: 0.5 }, 3600);       // and an hour in, in case something drifts
+  var paced = flash(20, {}, 0, 15);                 // and at its slowest pace, where each frame is a bigger step
+  ok(calm.big === 0, "calm, 30 seconds: no frame changes brightness by more than 4% (worst " + (calm.worst * 100).toFixed(2) + "%)");
+  ok(excited.big === 0, "excited, 15 seconds: no frame changes brightness by more than 4% (worst " + (excited.worst * 100).toFixed(2) + "%)");
+  ok(midq.big === 0, "medium quality: no frame changes brightness by more than 4% (worst " + (midq.worst * 100).toFixed(2) + "%)");
+  ok(lowq.big === 0, "low quality: no frame changes brightness by more than 4% (worst " + (lowq.worst * 100).toFixed(2) + "%)");
+  ok(late.big === 0, "an hour in: no frame changes brightness by more than 4% (worst " + (late.worst * 100).toFixed(2) + "%)");
+  ok(paced.big === 0, "painted only 15 times a second, its slowest pace: still no frame over 4% (worst " + (paced.worst * 100).toFixed(2) + "%)");
+  // The slide from calm to excited is eased by the controller, but check the art end to end too.
+  var prevM = null, ramp = 0, mm;
+  for (i = 0; i <= 60; i++) {
+    mm = brightness(drawSmall(4 + i / 60, { energy: i / 60 }));
+    if (prevM !== null) ramp = Math.max(ramp, swing(mm, prevM));
+    prevM = mm;
+  }
+  ok(ramp < LIMIT, "getting excited over one second is a glide, not a jump (worst frame " + (ramp * 100).toFixed(2) + "%)");
+  // A slow device is given a cheaper picture. Dropped in one frame that would be a jolt of up to a
+  // fifth of its light, so the controller slides the quality over a second instead. Walk that
+  // slide here at the slowest pace it is ever painted at, all the way down and back up.
+  prevM = null; ramp = 0;
+  for (i = 0; i <= 60; i++) {
+    var qq = i <= 30 ? 2 - i / 15 : (i - 30) / 15;
+    mm = brightness(drawSmall(9 + i / 15, { quality: qq, energy: 0.5 }));
+    if (prevM !== null) ramp = Math.max(ramp, swing(mm, prevM));
+    prevM = mm;
+  }
+  ok(ramp < LIMIT, "a change of quality is a fade: sliding from best to cheapest and back, no frame over 4% (worst " + (ramp * 100).toFixed(2) + "%)");
+  var jump = swing(brightness(drawSmall(9, { quality: 2 })), brightness(drawSmall(9, { quality: 0 })));
+  ok(jump > LIMIT, "(and that fade is doing real work: the same change made in one frame would be a " + (jump * 100).toFixed(0) + "% jolt)");
+  // materialising must be a glide too: the scan line may not arrive as a flash
+  prevM = null; ramp = 0;
+  for (i = 0; i <= 96; i++) {
+    mm = brightness(drawSmall(i / 60, { boot: i / 96 }));
+    if (prevM !== null) ramp = Math.max(ramp, Math.abs(mm - prevM));
+    prevM = mm;
+  }
+  ok(ramp < 0.012, "booting up brightens smoothly, never in a jump (largest step " + (ramp * 100).toFixed(2) + "% of full white)");
+  // every opacity the art asks for must be a legal one, or the canvas quietly ignores it
+  var realAlpha = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "globalAlpha"), badAlpha = 0, asked = 0;
+  Object.defineProperty(cx, "globalAlpha", {
+    configurable: true,
+    get: function () { return realAlpha.get.call(this); },
+    set: function (v) { asked++; if (!(v >= 0 && v <= 1)) badAlpha++; realAlpha.set.call(this, v); }
+  });
+  for (i = 0; i < 900; i++) {
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    A.draw(cx, i * 0.0731, O({ energy: (i % 5) / 4, quality: (i % 9) / 4, tiltX: Math.sin(i), tiltY: Math.cos(i), boot: i % 7 ? 1 : 0.5 }));
+    if (i % 50 === 0) { cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); }
+  }
+  delete cx.globalAlpha;
+  ok(asked > 1000 && badAlpha === 0, "every opacity it sets is between 0 and 1 (" + asked + " checked, " + badAlpha + " out of range)");
+
+  // ---------- 4. the page shows through ----------
+  var d5 = draw(5, {}), solid = 0, total = d5.length / 4;
+  for (i = 3; i < d5.length; i += 4) if (d5[i] > 235) solid++;
+  ok(solid / total < 0.04, "less than 4% of its box is opaque: the rest is glass or nothing (" + (solid / total * 100).toFixed(1) + "%)");
+  // the projector is the one solid-looking part, and it has to be glass as well. Sample its body
+  // either side of the lens, where nothing bright is painted over it.
+  function alphaAt(d, x, y) { return d[(Math.round(y * DPR) * cv.width + Math.round(x * DPR)) * 4 + 3]; }
+  var puck = Math.max(alphaAt(d5, M.CX - 27, 268), alphaAt(d5, M.CX + 27, 268), alphaAt(d5, M.CX - 26, 271), alphaAt(d5, M.CX + 26, 271));
+  ok(puck > 60 && puck < 180, "the projector's body is tinted glass, not a lid: a word under it can still be read (opacity " + Math.round(puck / 2.55) + "%)");
+
+  // ---------- 5. the layer never takes a click ----------
+  // Full strength for a mouse, paler while it is being used by finger. Most checks below are
+  // made as a mouse user, whatever kind of device this page was opened on.
+  var PALE = 0.45;
+  function base() { return S.touch ? PALE : 1; }
+  function op() { return +getComputedStyle(T.layer()).opacity; }
+  function near(a, b) { return Math.abs(a - b) < 0.011; }
+  S.reduce = false;
+  S.touch = false;
+  T.mount();
+  var layer = T.layer(), canvas = T.canvas();
+  var fadeTime = parseFloat(getComputedStyle(layer).transitionDuration);
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) ok(fadeTime === 0, "this device asked for reduced motion, so its fades are instant (" + fadeTime + "s)");
+  else ok(fadeTime > 0.3, "its fades are fades, not jumps (the stylesheet gives the layer a " + fadeTime + "s transition)");
+  layer.style.transition = "none";                // so a fade can be read at once, as a number
+  var cap = Math.min(window.devicePixelRatio || 1, S.cw <= 128 ? 3 : 2);
+  ok(canvas.width === Math.round(S.cw * cap) && canvas.height === Math.round(S.ch * cap), "the canvas has a pixel for every screen pixel, up to its limit (" + canvas.width + " wide for " + S.cw + " on screen)");
+  // Other kinds of screen. Pretend the pixel ratio, measure again, then put it somewhere between
+  // pixels and look at where the canvas really goes and how the drawing is shifted to make up.
+  var ratioWas = Object.getOwnPropertyDescriptor(window, "devicePixelRatio");
+  function putAt(x, y) {
+    S.sx = x; S.sy = y; T.place();
+    var at = /translate3d\(([-\d.]+)px,\s*([-\d.]+)px/.exec(T.canvas().style.transform);
+    var c2 = T.canvas().getContext("2d"), real = c2.setTransform, got = [0, 0, 0];
+    c2.setTransform = function (a, b, c, d, e, f) { got = [a, e, f]; return real.apply(this, arguments); };
+    T.paint();
+    delete c2.setTransform;
+    return { x: +at[1], y: +at[2], e: got[1], f: got[2] };
+  }
+  var sizesOk = 0, gridOk = 0, shiftOk = 0, ratios = [1, 1.25, 1.5, 2, 3];
+  ratios.forEach(function (ratio) {
+    Object.defineProperty(window, "devicePixelRatio", { configurable: true, get: function () { return ratio; } });
+    T.measure();
+    var cv2 = T.canvas(), want = Math.min(ratio, S.cw <= 128 ? 3 : 2), per = cv2.width / S.cw, put = putAt(100.37, 50.61);
+    if (cv2.width === Math.round(S.cw * want) && cv2.height === Math.round(S.ch * want)) sizesOk++;
+    var gx = put.x * ratio, gy = put.y * ratio, left = 100.37 - put.x, up = 50.61 - put.y;
+    if (Math.abs(gx - Math.round(gx)) < 0.01 && Math.abs(gy - Math.round(gy)) < 0.01 && left > -0.001 && left < 1 / ratio + 0.001 && up > -0.001 && up < 1 / ratio + 0.001) gridOk++;
+    if (Math.abs(put.e - left * per) < 0.01 && Math.abs(put.f - up * per) < 0.01) shiftOk++;
+  });
+  if (ratioWas) Object.defineProperty(window, "devicePixelRatio", ratioWas); else delete window.devicePixelRatio;
+  T.measure();
+  ok(sizesOk === ratios.length, "at pixel ratios 1, 1.25, 1.5, 2 and 3 the canvas gets that many pixels, up to its limit (" + sizesOk + " of " + ratios.length + ")");
+  ok(gridOk === ratios.length, "asked to sit between pixels, the canvas is put on the whole screen pixel just before, at every ratio, so the browser never has to blur it");
+  ok(shiftOk === ratios.length, "and the part of a pixel left over is handed to the drawing as a shift of exactly that much, so its movement stays smooth");
+  ok(layer && layer.getAttribute("aria-hidden") === "true", "the layer is hidden from screen readers");
+  ok(getComputedStyle(layer).pointerEvents === "none" && getComputedStyle(canvas).pointerEvents === "none",
+     "pointer-events is none on the layer and on the canvas");
+  ok(getComputedStyle(layer).position === "fixed" && layer.offsetWidth > 100 && layer.offsetHeight > 100,
+     "the layer is fixed over the page and really covers it (" + layer.offsetWidth + " by " + layer.offsetHeight + ")");
+  var zi = +getComputedStyle(layer).zIndex;
+  ok(zi > 50 && zi < 100, "it sits above the page and below dialogs, toasts and Sprout's chat (z-index " + zi + ")");
+  // park it right over the test button and press the button
+  var under = document.getElementById("under"), r = under.getBoundingClientRect(), pressed = 0;
+  under.addEventListener("click", function () { pressed++; });
+  T.measure();
+  S.hold = { x: r.left + r.width / 2 - S.cw / 2, y: r.top + r.height / 2 - S.ch / 2 };
+  S.placed = false; S.hasPointer = false; S.ox = S.oy = S.vx = S.vy = 0;
+  for (i = 0; i < 30; i++) T.step(1 / 60);
+  var hitX = S.sx + S.cw / 2, hitY = S.sy + S.ch / 2;
+  ok(Math.abs(hitX - (r.left + r.width / 2)) < 2 && Math.abs(hitY - (r.top + r.height / 2)) < 12, "the hologram is parked right over the test button");
+  var hit = document.elementFromPoint(hitX, hitY);
+  ok(hit === under, "with the hologram parked on a button, the browser still finds the button there");
+  if (hit) hit.click();
+  ok(pressed === 1, "and the button still takes the press");
+  S.hold = null;
+
+  // ---------- 6. it stays on screen, and it dodges ----------
+  T.measure();
+  var outside = 0, lo = Infinity, hi = -Infinity;
+  for (i = 0; i < 4000; i++) {
+    var p = T.driftAt(i * 0.5);
+    if (p.x < 0 || p.y < 0 || p.x + S.cw > S.vw + 0.5 || p.y + S.ch > S.vh + 0.5) outside++;
+    lo = Math.min(lo, p.x); hi = Math.max(hi, p.x);
+  }
+  ok(outside === 0, "over more than half an hour of drifting it never leaves the screen");
+  ok(hi - lo > (S.vw - S.cw) * 0.6, "and it really does travel across the screen (" + Math.round(hi - lo) + "px of " + S.vw + ")");
+
+  // Pinned in the middle of its room, so that its own drift cannot be counted as a push.
+  S.hold = { x: (S.bx0 + S.bx1) / 2, y: (S.by0 + S.by1) / 2 };
+  S.placed = false; S.ox = S.oy = S.vx = S.vy = 0; S.hasPointer = false; S.clock = 0;
+  for (i = 0; i < 30; i++) T.step(1 / 60);
+  var c0x = S.sx + S.cw / 2, c0y = S.sy + S.ch * 0.45;
+  for (i = 0; i < 120; i++) T.step(1 / 60);
+  var idle = Math.sqrt(Math.pow(S.sx + S.cw / 2 - c0x, 2) + Math.pow(S.sy + S.ch * 0.45 - c0y, 2));
+  ok(idle < 2, "(pinned and left alone it stays put: " + idle.toFixed(1) + "px in two seconds)");
+  // a finger sliding past is not a mouse: it has no "near"
+  window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 5, pointerType: "touch", clientX: c0x + 12, clientY: c0y + 6 }));
+  ok(!S.hasPointer, "a finger moving across the screen is not treated as a mouse to step aside from");
+  // a real mouse event, as the browser sends it
+  window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, pointerType: "mouse", clientX: c0x + 12, clientY: c0y + 6 }));
+  ok(S.hasPointer && Math.abs(S.px - (c0x + 12)) < 0.01 && Math.abs(S.py - (c0y + 6)) < 0.01, "it hears where the mouse is");
+  var off = 0;
+  for (i = 0; i < 120; i++) {
+    T.step(1 / 60);
+    if (S.sx < 0 || S.sy < 0 || S.sx + S.cw > S.vw || S.sy + S.ch > S.vh) off++;
+  }
+  var moved = Math.sqrt(Math.pow(S.sx + S.cw / 2 - c0x, 2) + Math.pow(S.sy + S.ch * 0.45 - c0y, 2));
+  var room = Math.min(S.bx1 - S.bx0, S.by1 - S.by0) / 2 + 4;
+  ok(moved > Math.min(0.2 * S.ch, room * 0.6), "a mouse resting on it pushes it " + Math.round(moved) + "px away within two seconds, a good part of its own height (" + S.ch + "px)");
+  ok(S.energy > 0.2 && S.energy <= 1, "and it gets a little excited about it (" + S.energy.toFixed(2) + ")");
+  S.hold = null;
+  // chase it into every corner, at the long steps of its slowest pace as well as the short ones
+  [1 / 60, 1 / 15].forEach(function (dt) {
+    [[2, 2], [S.vw - 2, 2], [2, S.vh - 2], [S.vw - 2, S.vh - 2]].forEach(function (corner) {
+      for (var k = 0; k < 400; k++) {
+        // the mouse closes in on the hologram from the far side, herding it into the corner
+        var hx = S.sx + S.cw / 2, hy = S.sy + S.ch * 0.45;
+        S.px = hx + (hx - corner[0] > 0 ? 30 : -30); S.py = hy + (hy - corner[1] > 0 ? 30 : -30);
+        T.step(dt);
+        if (S.sx < 0 || S.sy < 0 || S.sx + S.cw > S.vw || S.sy + S.ch > S.vh) off++;
+        if (!isFinite(S.sx) || !isFinite(S.sy) || !isFinite(S.vx) || !isFinite(S.vy)) off += 1000;
+      }
+    });
+  });
+  ok(off === 0, "herded into all four corners by the mouse, it never leaves the screen and its sums stay finite");
+  S.hasPointer = false;
+  for (i = 0; i < 240; i++) T.step(1 / 60);
+  ok(Math.abs(S.ox) < 3 && Math.abs(S.oy) < 3, "left alone for four seconds, it settles back onto its path");
+  ok(S.energy < 0.05, "and the excitement dies away");
+
+  // ---------- 7. keeping quiet ----------
+  // Pinned in the top right corner, where this page has nothing that can be pressed, so the only
+  // fades measured here are the ones each check asks for.
+  function corner() { S.hold = { x: S.vw - S.cw - 12, y: S.by0 + 4 }; S.placed = false; S.ox = S.oy = S.vx = S.vy = 0; T.step(0); T.tidy(); }
+  function remount() { T.unmount(); T.mount(); layer = T.layer(); layer.style.transition = "none"; corner(); }
+  corner();
+  var f = function (html) { var d = document.createElement("div"); d.innerHTML = html; return d.firstChild; };
+  ok(T.isTextField(f("<textarea></textarea>")) && T.isTextField(f('<input type="text">')) && T.isTextField(f("<input>")) &&
+     T.isTextField(f('<input type="email">')) && T.isTextField(f("<select></select>")),
+     "typing places are recognised (text, email, plain input, textarea, select)");
+  ok(!T.isTextField(f('<input type="checkbox">')) && !T.isTextField(f("<button></button>")) &&
+     !T.isTextField(f('<input type="radio">')) && !T.isTextField(f("<a href='#'>x</a>")) && !T.isTextField(null),
+     "and buttons, tick boxes and links are not");
+  ok(near(op(), base()), "left alone it is at full strength (opacity " + op() + ")");
+
+  var ta = document.createElement("textarea"); ta.style.cssText = "position:fixed;left:0;top:0;width:40px;height:20px";
+  document.body.appendChild(ta); ta.focus();
+  ok(near(op(), 0.2), "it fades to a fifth when a text box takes focus (opacity " + op() + ")");
+  ta.blur();
+  ok(near(op(), base()), "and comes back when the text box lets go");
+  // The app redraws a screen and the box that had focus is simply gone. Most browsers send no
+  // "blur" for that, so nothing tells the hologram. Its once a second look at the page must.
+  S.typing = true; T.tidy();
+  ok(S.typing === false && near(op(), base()), "a text box that vanished without saying goodbye does not leave it faded");
+  ta.focus(); T.tidy();
+  ok(S.typing === true && near(op(), 0.2), "while a text box that is really in use keeps it faded");
+  ta.blur(); document.body.removeChild(ta);
+
+  document.body.classList.add("inkon");
+  ok(near(op(), 0.2), "the stylesheet fades it to a fifth while the writing pen is switched on (opacity " + op() + ")");
+  document.body.classList.remove("inkon");
+  ok(near(op(), base()), "and brings it back when the pen is put away");
+
+  // a lesson video. This page cannot play a real one, so it shows the hologram a video element
+  // that reports itself as playing, which is all the hologram ever asks of one.
+  var vid = document.createElement("video"), playing = true;
+  Object.defineProperty(vid, "paused", { configurable: true, get: function () { return !playing; } });
+  document.body.appendChild(vid);
+  vid.dispatchEvent(new Event("play"));
+  ok(S.video === true && near(op(), 0.2), "it fades while a video plays");
+  playing = false; vid.dispatchEvent(new Event("pause"));
+  ok(S.video === false && near(op(), base()), "and comes back when the video is paused");
+  playing = true; T.tidy();
+  ok(S.video === true && near(op(), 0.2), "a video that was already playing before anyone told it is noticed");
+  document.body.removeChild(vid); T.tidy();
+  ok(S.video === false && near(op(), base()), "and a video taken off the page while playing does not leave it faded");
+
+  // fingers. Events are sent the way a browser sends them: to the element, bubbling up to the window.
+  function ptr(type, target, id, kind, x, y) {
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, pointerType: kind || "touch", clientX: x || 0, clientY: y || 0, button: 0 }));
+  }
+  var pad = document.createElement("canvas"); pad.style.cssText = "position:fixed;right:0;bottom:0;width:30px;height:30px";
+  document.body.appendChild(pad);
+  ok(T.isSurface(pad) && !T.isSurface(under) && !T.isSurface(null), "a canvas counts as somewhere a child draws; a button does not");
+  var far = { x: S.sx > S.vw / 2 ? 5 : S.vw - 5, y: S.sy > S.vh / 2 ? 5 : S.vh - 5 };
+  ptr("pointerdown", pad, 11, "touch", far.x, far.y);
+  ok(S.holding && near(op(), 0.2), "the first touch of a drawing fades it at once, with no wait");
+  ptr("pointerup", pad, 11, "touch", far.x, far.y);
+  ok(S.holding && near(op(), 0.2), "and it stays faded between strokes, so writing a word is one quiet spell");
+  remount();
+  ok(!S.holding && near(op(), base()), "a fresh start is not faded");
+  ok(S.touch && near(op(), PALE), "after a finger has touched the screen it is paler all the time (opacity " + op() + ")");
+  // a tap right on it
+  for (i = 0; i < 10; i++) T.step(1 / 60);
+  ptr("pointerdown", under, 12, "touch", S.sx + S.cw / 2, S.sy + S.ch * 0.45);
+  ptr("pointerup", under, 12, "touch", S.sx + S.cw / 2, S.sy + S.ch * 0.45);
+  ok(S.ghost && near(op(), 0.2) && Math.abs(S.vx) + Math.abs(S.vy) > 100, "a finger tap right on it shoves it and fades it right down, so what is under it can be read");
+  remount();
+  for (i = 0; i < 10; i++) T.step(1 / 60);
+  far = { x: S.sx > S.vw / 2 ? 5 : S.vw - 5, y: S.sy > S.vh / 2 ? 5 : S.vh - 5 };
+  ptr("pointerdown", under, 13, "touch", far.x, far.y);
+  ptr("pointerup", under, 13, "touch", far.x, far.y);
+  ok(!S.ghost && !S.holding && near(op(), base()), "a tap somewhere else leaves it alone");
+  ptr("pointerdown", under, 14, "mouse", far.x, far.y);
+  ptr("pointerup", under, 14, "mouse", far.x, far.y);
+  ok(!S.ghost && near(op(), base()), "and so does a mouse click, even right beside it");
+
+  // Used by finger it is shy: over anything that can be pressed it fades by itself, so there is
+  // never something bright to poke at on top of a button.
+  var plain = document.getElementById("results"), linkEl = f("<a href='#x'>x</a>"), clicky = f("<div onclick='void 0'><span>x</span></div>");
+  var pointy = f("<div style='cursor:pointer'><b>x</b></div>");
+  document.body.appendChild(clicky); document.body.appendChild(pointy);
+  ok(T.pressable(under) && T.pressable(linkEl) && T.pressable(clicky.firstChild) && T.pressable(pointy.firstChild),
+     "things that can be pressed are recognised: a button, a link, something with a click handler, something with a hand cursor");
+  ok(!T.pressable(plain) && !T.pressable(document.body) && !T.pressable(null), "and plain words and the page itself are not");
+  document.body.removeChild(clicky); document.body.removeChild(pointy);
+  ok(S.touch && !S.shy && near(op(), PALE), "(by finger, in its empty corner: pale, and not shy)");
+  S.hold = { x: r.left + r.width / 2 - S.cw / 2, y: r.top + r.height / 2 - S.ch * 0.45 };
+  S.placed = false; T.step(0); T.tidy();
+  ok(S.shy && near(op(), 0.2), "by finger, with its middle over a button, it fades right down by itself (opacity " + op() + ")");
+  corner();
+  S.shyAt -= 800; T.tidy();
+  ok(S.shy && near(op(), 0.2), "and it does not pop back when it leaves the button: still faded most of a second later");
+  S.shyAt -= 3000; T.tidy();
+  ok(!S.shy && near(op(), PALE), "a few seconds after leaving, it is back");
+  ok(near(op(), PALE) && +getComputedStyle(layer).opacity < 0.5, "pale means under half strength, so the words it crosses stay readable");
+  // a mouse takes over: full strength again, and never shy, because a mouse can be dodged
+  window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, pointerType: "mouse", clientX: 3, clientY: 3 }));
+  ok(!S.touch && near(op(), 1), "when a mouse moves it is back to full strength");
+  S.hold = { x: r.left + r.width / 2 - S.cw / 2, y: r.top + r.height / 2 - S.ch * 0.45 };
+  S.placed = false; S.hasPointer = false; T.step(0); T.tidy();
+  ok(!S.shy && near(op(), 1), "and with a mouse it does not fade over a button: it steps aside from the pointer instead");
+  corner();
+  S.hasPointer = false;
+
+  // A long stroke on a drawing must stay faded whatever happens half way through it.
+  function move(target, id, kind, buttons) {
+    target.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: id, pointerType: kind, clientX: 4, clientY: 4, buttons: buttons }));
+  }
+  remount();
+  ptr("pointerdown", pad, 31, "touch", 4, 4);
+  window.dispatchEvent(new Event("contextmenu"));
+  ok(S.holding && S.down === 1, "a context menu in the middle of a finger stroke does not forget the finger");
+  window.dispatchEvent(new Event("blur"));
+  ok(S.down === 0, "(the window loses focus: every press is forgotten, in case its release never comes)");
+  move(pad, 31, "touch", 1);
+  ok(S.down === 1 && S.holding && near(op(), 0.2), "but the stroke is still moving, so it counts again at once and the fade holds");
+  ptr("pointerup", pad, 31, "touch", 4, 4);
+  ok(S.down === 0, "and it ends when the finger lifts");
+  remount();
+  ptr("pointerdown", under, 32, "mouse", 4, 4);
+  window.dispatchEvent(new Event("contextmenu"));
+  ok(S.down === 0, "a context menu does forget a mouse press, whose release the menu swallows");
+  ptr("pointerdown", under, 33, "mouse", 4, 4);
+  move(under, 33, "mouse", 0);
+  ok(S.down === 0, "and a mouse that comes back with no button down has let go, whatever happened to its release");
+  remount();
+  S.touch = false; T.tidy();
+  for (i = 0; i < 120; i++) T.step(1 / 60);         // let it finish materialising, so there is a picture to lose
+
+  // a canvas that is resized is wiped. It must be painted again before the browser shows it.
+  canvas = T.canvas();
+  canvas.width = 20;                                // wipes it, and leaves it the wrong size
+  window.dispatchEvent(new Event("resize"));
+  var back2 = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+  ok(canvas.width === Math.round(S.cw * cap) && inked(back2) > canvas.width * canvas.height * 0.2, "after a change of size the picture is repainted in the same breath: never an empty frame");
+
+  // ---------- 8. looking after the device ----------
+  ok(T.wantOn(null, false) && !T.wantOn(null, true) && T.wantOn("1", true) && T.wantOn("1", false) && !T.wantOn("0", false) && !T.wantOn("0", true),
+     "never chosen: on, unless the device asked for less motion, forced colours or more contrast; a choice always wins");
+
+  // Is the device keeping up? First the judge on its own, fed by hand: `wait` is the pace that
+  // was asked for, `ms` is how long the frame took to come, `cost` is how long the page was kept
+  // busy by it.
+  var tnow = 100000;
+  function feed(n, wait, ms, cost) { for (var k = 0; k < n; k++) { tnow += ms; S.waited = wait; S.cost = cost; T.judge(ms, tnow); } }
+  function feedFor(secs, wait, ms, cost) { feed(Math.round(secs * 1000 / ms), wait, ms, cost); }
+  function freshJudge() { S.quality = 2; S.slow = false; S.busy = 0; S.late = 0; S.spend = 0; S.rest = 0; S.good = 0; S.climbAfter = 6; S.climbedAt = -1e9; }
+  function level() { return S.quality + (S.slow ? " at half pace" : ""); }
+  // feed until something changes; returns how many seconds that took (or the limit)
+  function until(limit, wait, ms, cost) {
+    var was = level(), t = 0;
+    while (t < limit && level() === was) { feed(1, wait, ms, cost); t += ms / 1000; }
+    return t;
+  }
+  freshJudge(); feedFor(30, 26, 33.4, 3);
+  ok(level() === "2", "a screen that refreshes 30 times a second is healthy, and keeps the full picture at the full pace");
+  freshJudge(); feedFor(30, 26, 50, 3);
+  ok(level() === "2", "so is a 40 a second screen, where each paced frame takes 50ms");
+  freshJudge(); feedFor(30, 26, 66.7, 3);
+  ok(level() === "2", "and a 30 a second screen whose timer runs late, so every frame slips a whole beat to 67ms");
+  freshJudge(); feedFor(30, 58, 66.7, 3);
+  ok(level() === "2", "and its own half pace while it is faded");
+  freshJudge(); feedFor(60, 0, 250, 240);
+  ok(level() === "2" && S.busy === 0 && S.late === 0, "a frame with no pace behind it (the first after a pause) is not judged at all");
+  freshJudge(); S.rest = 2; feedFor(1.9, 26, 95, 90);
+  ok(level() === "2" && S.busy === 0, "the first two seconds, when the page is still settling, are not judged");
+  freshJudge(); feed(1, 26, 3000, 3000); feedFor(5, 26, 33.4, 3);
+  ok(level() === "2", "one long hitch on its own changes nothing");
+  freshJudge(); feedFor(60, 26, 33.4, 11);
+  ok(level() === "2", "taking a third of the page's time is allowed");
+  // a page kept busy: 30ms of every 33
+  freshJudge();
+  var took = until(10, 26, 33.4, 30);
+  ok(level() === "2 at half pace" && took < 3, "taking nine tenths of the page's time: within three seconds it paints half as often, and the picture is untouched (" + took.toFixed(1) + "s)");
+  took = until(2.4, 58, 66.7, 40);
+  ok(level() === "2 at half pace", "then it rests while the page settles, and does not step again at once");
+  took += until(12, 58, 66.7, 40);
+  ok(level() === "1 at half pace" && took >= 2.5, "still more than two fifths of the page's time: a plainer picture (after " + took.toFixed(1) + "s)");
+  took = until(12, 58, 66.7, 40);
+  ok(level() === "0 at half pace" && took >= 2.5, "and then the plainest");
+  feedFor(30, 58, 66.7, 60);
+  ok(level() === "0 at half pace", "and that is the floor");
+  // the page is light again: climb back, the same steps in reverse
+  took = until(20, 58, 66.7, 3);
+  ok(level() === "1 at half pace" && took > 6 && took < 13, "six calm seconds after the rest, with room to spare, it tries one step back up (" + took.toFixed(1) + "s)");
+  took = until(20, 58, 66.7, 3);
+  ok(level() === "2 at half pace", "then the full picture");
+  took = until(20, 58, 66.7, 3);
+  ok(level() === "2", "then the full pace");
+  // no room: at half pace it takes a fifth of the page's time, so the full pace would take two fifths
+  freshJudge(); S.slow = true;
+  feedFor(90, 58, 66.7, 14);
+  ok(level() === "2 at half pace", "it does not go back to the full pace when the sums say there is no room for it");
+  // the graphics are the bottleneck: the page is idle, but frames come at a third of the pace asked for
+  freshJudge();
+  took = until(10, 26, 90, 2);
+  ok(level() === "2 at half pace" && took < 4, "frames coming at a third of the pace asked for, with the page idle: it paints half as often (" + took.toFixed(1) + "s)");
+  took = until(30, 58, 90, 2);
+  ok(level() === "2" && took > 6, "at that pace it keeps up, so after a calm spell it tries the full pace again");
+  until(10, 26, 90, 2);
+  ok(level() === "2 at half pace" && S.climbAfter > 6, "and when that try has to be undone straight away, it waits longer before the next (" + S.climbAfter + "s)");
+
+  // Now the real loop, on a pretend clock and a pretend screen. Time moves only when the
+  // pretend says so: a timer fires when it is due, a frame comes on the screen's next beat, and
+  // after each frame the page is "busy" for as long as the scenario says. A minute takes a moment.
+  function pretend(o) {
+    var real = { st: window.setTimeout, ct: window.clearTimeout, raf: window.requestAnimationFrame, caf: window.cancelAnimationFrame, now: performance.now };
+    var now = 5000, timers = [], raf = null, ids = 1, beat = 1000 / o.hz, guard = 0;
+    var res = { steps: [], died: false, fps: 0, end: "" };
+    window.setTimeout = function (fn, ms) { ms = +ms || 0; timers.push({ id: ++ids, at: now + ms + (ms >= 4 ? (o.late || 0) : 0), fn: fn }); return ids; };
+    window.clearTimeout = function (id) { for (var k = 0; k < timers.length; k++) if (timers[k].id === id) { timers.splice(k, 1); return; } };
+    window.requestAnimationFrame = function (fn) { raf = { id: ++ids, fn: fn }; return ids; };
+    window.cancelAnimationFrame = function (id) { if (raf && raf.id === id) raf = null; };
+    performance.now = function () { return now; };
+    try {
+      T.unmount();
+      S.touch = false;
+      T.mount();
+      S.hold = { x: S.vw - S.cw - 12, y: S.by0 + 4 };
+      var t0 = now, end = now + o.secs * 1000, cut = now + (o.skip || 0) * 1000, counted = 0, was = "2";
+      while (now < end && guard++ < 3e6) {
+        var ti = -1, tt = Infinity, k;
+        for (k = 0; k < timers.length; k++) if (timers[k].at < tt) { tt = timers[k].at; ti = k; }
+        var nb = (Math.floor(now / beat + 1e-9) + 1) * beat;          // the screen's next refresh
+        if (ti >= 0 && (tt <= nb || !raf)) {
+          var tm = timers.splice(ti, 1)[0];
+          if (tm.at > now) now = tm.at;
+          tm.fn();
+          now += 0.02;
+        } else if (raf) {
+          var fr = raf; raf = null;
+          now = nb;
+          if (o.each) o.each((now - t0) / 1000, now);
+          fr.fn(nb);
+          if (now >= cut) counted++;
+          now += typeof o.cost === "function" ? o.cost((now - t0) / 1000) : (o.cost || 0);
+          var is = S.quality + (S.slow ? "s" : "");
+          if (is !== was) { res.steps.push(is); was = is; }
+        } else { res.died = true; break; }
+      }
+      res.fps = counted / ((end - cut) / 1000);
+      res.end = S.quality + (S.slow ? "s" : "");
+      S.hold = null;
+      T.unmount();
+    } finally {
+      window.setTimeout = real.st; window.clearTimeout = real.ct; window.requestAnimationFrame = real.raf;
+      window.cancelAnimationFrame = real.caf; performance.now = real.now;
+    }
+    return res;
+  }
+  function chase(t, now) { S.hasPointer = true; S.px = S.sx + S.cw / 2 + 30 * Math.sin(t * 7); S.py = S.sy + S.ch * 0.45 + 20 * Math.cos(t * 5); S.movedAt = now; }
+  function parked() { S.hasPointer = true; S.px = S.sx + S.cw / 2 + 60; S.py = S.sy + S.ch * 0.45; }
+  var pr, bad = [], paces = [];
+  [24, 30, 40, 48, 50, 60, 75, 90, 120, 144].forEach(function (hz) {
+    pr = pretend({ hz: hz, secs: 20, skip: 4, cost: 3 });
+    paces.push(hz + ":" + pr.fps.toFixed(0));
+    if (pr.end !== "2" || pr.died || pr.fps < 19 || pr.fps > 40) bad.push(hz + " Hz ends " + pr.end + " at " + pr.fps.toFixed(1) + " a second");
+  });
+  ok(bad.length === 0, "the real loop on ten kinds of screen, 24 to 144 refreshes a second: never judged slow, and between 20 and 38 paints a second on every one (" + (bad.join("; ") || paces.join(" ")) + ")");
+  bad = [];
+  [30, 40, 60].forEach(function (hz) {
+    pr = pretend({ hz: hz, secs: 30, skip: 4, cost: 3, late: 12 });
+    if (pr.end !== "2" || pr.died) bad.push(hz + " Hz ends " + pr.end);
+  });
+  ok(bad.length === 0, "the same with every pacing timer firing 12ms late: slower, but never judged slow " + bad.join("; "));
+  pr = pretend({ hz: 60, secs: 30, skip: 20, cost: 30 });
+  ok(pr.steps.join(" ") === "2s 1s 0s" && Math.abs(pr.fps - 15) < 1.5, "a page that each frame keeps busy for 30ms: half pace, then plainer, then plainest, one step at a time (" + pr.steps.join(", ") + ")");
+  pr = pretend({ hz: 60, secs: 30, skip: 20, cost: 14 });
+  ok(pr.steps.join(" ") === "2s" && Math.abs(pr.fps - 15) < 1.5, "a frame that costs 14ms: half pace is enough, and the picture is left alone");
+  pr = pretend({ hz: 60, secs: 30, skip: 4, cost: 11 });
+  ok(pr.end === "2" && pr.steps.length === 0, "a frame that costs 11ms, a third of the page's time: left alone");
+  pr = pretend({ hz: 60, secs: 70, skip: 60, cost: function (t) { return t < 20 ? 30 : 3; } });
+  ok(pr.end === "2" && Math.abs(pr.fps - 30) < 1.5 && pr.steps.join(" ") === "2s 1s 0s 1s 2s 2", "twenty seconds on a heavy page, then a light one: it is back to the full picture at the full pace within the minute (" + pr.steps.join(", ") + ")");
+  pr = pretend({ hz: 60, secs: 12, skip: 4, cost: 2, each: chase });
+  ok(pr.end === "2" && pr.fps > 50 && pr.fps < 61, "a mouse chasing it on a device where frames are cheap: it steps aside at the screen's own rate (" + pr.fps.toFixed(0) + " a second)");
+  pr = pretend({ hz: 144, secs: 12, skip: 4, cost: 2, each: chase });
+  ok(pr.end === "2" && pr.fps < 75, "on a 144 a second screen that is every other refresh, not all of them (" + pr.fps.toFixed(0) + " a second)");
+  pr = pretend({ hz: 60, secs: 12, skip: 4, cost: 8, each: chase });
+  ok(pr.end === "2" && pr.fps < 31, "a mouse chasing it where a frame costs 8ms: it keeps to the calm pace (" + pr.fps.toFixed(0) + " a second)");
+  pr = pretend({ hz: 60, secs: 30, skip: 20, cost: 30, each: chase });
+  ok(pr.steps.join(" ") === "2s 1s 0s", "a mouse chasing it on a struggling device: it is judged all the same, and steps down");
+  bad = [];
+  [24, 30, 50].forEach(function (hz) {
+    pr = pretend({ hz: hz, secs: 20, skip: 4, cost: 3, each: chase });
+    if (pr.end !== "2" || pr.died) bad.push(hz + " Hz ends " + pr.end);
+  });
+  ok(bad.length === 0, "and a mouse chasing it on a slow screen (24, 30 or 50 refreshes a second) is not mistaken for a slow device " + bad.join("; "));
+  pr = pretend({ hz: 60, secs: 12, skip: 4, cost: 2, each: parked });
+  ok(pr.end === "2" && pr.fps < 31, "a mouse that is merely resting beside it is not a reason to paint faster (" + pr.fps.toFixed(0) + " a second)");
+  S.hasPointer = false;
+  T.mount(); layer = T.layer(); layer.style.transition = "none";
+  // and the quality the judge settles on is the quality the real canvas is painted at
+  function onCanvas() { var c = T.canvas(), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, sum = 0, p; for (p = 3; p < d.length; p += 4) sum += d[p]; return sum; }
+  S.boot = 1; S.clock = 5; S.shown = 2; T.paint();
+  var paintFull = onCanvas();
+  S.shown = 0; T.paint();
+  var paintPlain = onCanvas();
+  ok(paintFull > 0 && paintPlain < paintFull * 0.97, "a lower quality really is a plainer picture on the real canvas (" + Math.round(100 * paintPlain / paintFull) + "% of the paint)");
+  S.shown = 2;
+
+  // and the picture follows the quality as a slide, not a jump
+  S.quality = 2; S.shown = 2; S.quality = 1;
+  T.step(1 / 30);
+  ok(S.shown < 2 && S.shown > 1.9, "a step down in quality starts as a small change (showing " + S.shown.toFixed(3) + ")");
+  for (i = 0; i < 40; i++) T.step(1 / 30);
+  ok(S.shown === 1, "and lands exactly on the new level about a second later");
+  freshJudge(); S.shown = 2;
+
+  // ---------- 9. the switch ----------
+  var btn = T.button();
+  ok(btn && btn.tagName === "BUTTON" && btn.getAttribute("aria-label") && btn.type === "button", "the switch is a real, labelled button");
+  var br = btn.getBoundingClientRect();
+  ok(br.width >= 44 && br.height >= 44, "the switch is big enough for a small finger (" + Math.round(br.width) + " by " + Math.round(br.height) + ")");
+  ok(getComputedStyle(btn).position === "fixed" && br.left >= 0 && br.bottom <= window.innerHeight && br.top >= 0,
+     "it is fixed in place and wholly on screen");
+  ok(document.body.firstElementChild === btn, "it is the first thing in the page, so the Tab key reaches it first");
+  ok(+getComputedStyle(btn).zIndex > 900, "nothing the site shows at the bottom of the screen can cover it");
+
+  // if drawing ever fails, the switch must not go on claiming it is on
+  T.unmount(); T.mount(); S.on = true;
+  var realDraw = A.draw;
+  A.draw = function () { throw new Error("pretend the canvas broke"); };
+  T.paint();
+  A.draw = realDraw;
+  ok(!S.mounted && !T.layer() && !Hologram.isOn() && btn.getAttribute("aria-pressed") === "false",
+     "if it cannot draw it leaves the page, and the switch says off, which is the truth");
+  Hologram.on();
+  ok(S.mounted && Hologram.isOn() && btn.getAttribute("aria-pressed") === "true", "pressing the switch after that tries again, and it comes back");
+  ok(localStorage.getItem("bs_holo") === "1", "on: remembered as 1");
+  function shows(sel) { return getComputedStyle(btn.querySelector(sel)).display !== "none"; }
+  ok(shows(".ht-strut") && !shows(".ht-slash") && !shows(".ht-cut"), "on: the icon is a cube inside a cube, with no stroke through it");
+  S.hold = null;
+
+  // the rest needs real time to pass
+  var t0, n0, bar, topbar, frames, firstLift = 0;
+  function clear(a, b2) {
+    var p = a.getBoundingClientRect(), q = b2.getBoundingClientRect();
+    return p.right <= q.left || p.left >= q.right || p.bottom <= q.top || p.top >= q.bottom;
+  }
+  var c0, x0, y0, fsEl;
+  function onGrid() {
+    var at = /translate3d\(([-\d.]+)px,\s*([-\d.]+)px/.exec(T.canvas().style.transform), dp = window.devicePixelRatio || 1;
+    return !!at && Math.abs(at[1] * dp - Math.round(at[1] * dp)) < 0.01 && Math.abs(at[2] * dp - Math.round(at[2] * dp)) < 0.01;
+  }
+  wait(350).then(function () {
+    ok(S.boot > 0.02 && S.boot < 0.9, "it materialises over a second or two, it does not pop in (" + Math.round(S.boot * 100) + "% there after a third of a second)");
+    return wait(1700);
+  }).then(function () {
+    // ---- the loop is paced ----
+    ok(S.boot === 1, "it has finished materialising");
+    ok(T.running(), "and its loop is running");
+    n0 = S.frames; t0 = performance.now(); c0 = S.clock; x0 = S.sx; y0 = S.sy;
+    return wait(1500);
+  }).then(function () {
+    var fps = (S.frames - n0) / ((performance.now() - t0) / 1000);
+    ok(fps > 12 && fps < 40, "calm, it paints about 30 times a second, not on every refresh of the screen (" + fps.toFixed(0) + " a second here)");
+    ok(S.clock - c0 > 1 && Math.abs(S.sx - x0) + Math.abs(S.sy - y0) > 1, "and it really is turning and drifting: its clock ran " + (S.clock - c0).toFixed(1) + "s and it moved " + (Math.abs(S.sx - x0) + Math.abs(S.sy - y0)).toFixed(0) + "px");
+    ok(onGrid(), "wherever it has drifted to, the canvas sits on whole screen pixels");
+    document.body.classList.add("inkon");
+    return wait(1300);                              // its once a second look has to notice the pen
+  }).then(function () {
+    n0 = S.frames; t0 = performance.now();
+    return wait(1500);
+  }).then(function () {
+    var fps = (S.frames - n0) / ((performance.now() - t0) / 1000);
+    ok(S.ink && fps > 4 && fps < 22, "faded right down it paints only about 15 times a second (" + fps.toFixed(0) + " here)");
+    document.body.classList.remove("inkon");
+    T.tidy();
+    // ---- a hidden tab ----
+    Object.defineProperty(document, "hidden", { configurable: true, get: function () { return true; } });
+    document.dispatchEvent(new Event("visibilitychange"));
+    ok(!T.running(), "when the tab is hidden the loop stops");
+    n0 = S.frames;
+    return wait(400);
+  }).then(function () {
+    ok(S.frames === n0, "and not one frame is painted while it is hidden");
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+    ok(T.running(), "it starts again when the tab is shown");
+    // ---- something else takes the whole screen (a lesson video) ----
+    fsEl = document.createElement("div"); document.body.appendChild(fsEl);
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: function () { return fsEl; } });
+    document.dispatchEvent(new Event("fullscreenchange"));
+    ok(!T.running(), "when something else has the whole screen the loop stops");
+    n0 = S.frames;
+    return wait(300);
+  }).then(function () {
+    ok(S.frames === n0, "and not one frame is painted behind it");
+    delete document.fullscreenElement;
+    document.body.removeChild(fsEl);
+    document.dispatchEvent(new Event("fullscreenchange"));
+    ok(T.running(), "it starts again when the screen comes back");
+    // ---- holding a finger down, somewhere that is not a drawing surface ----
+    ptr("pointerdown", under, 21, "touch", 3, 3);
+    return wait(120);
+  }).then(function () {
+    ok(!S.holding, "a press is not yet a hold after a tenth of a second");
+    ptr("pointerdown", under, 22, "touch", 3, 3);   // a second finger brushes the screen
+    ptr("pointerup", under, 22, "touch", 3, 3);
+    return wait(260);
+  }).then(function () {
+    ok(S.holding && T.layer().classList.contains("holo-dim"), "held for a third of a second it fades, and a second finger coming and going does not stop that");
+    ptr("pointerup", under, 21, "touch", 3, 3);
+    return wait(750);
+  }).then(function () {
+    ok(!S.holding && !T.layer().classList.contains("holo-dim"), "and it comes back soon after the finger lifts");
+    ptr("pointerdown", under, 23, "touch", 3, 3);
+    ptr("pointerup", under, 23, "touch", 3, 3);
+    return wait(400);
+  }).then(function () {
+    ok(!S.holding, "a quick tap is never a hold");
+    ptr("pointerdown", under, 24, "touch", 3, 3);
+    return wait(350);
+  }).then(function () {
+    ok(S.holding, "(a finger goes down and stays down)");
+    window.dispatchEvent(new Event("blur"));        // the release never reaches the page
+    return wait(750);
+  }).then(function () {
+    ok(!S.holding && S.down === 0, "a press whose release was lost does not leave it faded for good");
+    // ---- how long the two fades last: a tap on it, and then a stroke on a drawing ----
+    ptr("pointerdown", under, 26, "touch", S.sx + S.cw / 2, S.sy + S.ch * 0.45);
+    ptr("pointerup", under, 26, "touch", S.sx + S.cw / 2, S.sy + S.ch * 0.45);
+    ptr("pointerdown", pad, 25, "touch", 3, 3);
+    ptr("pointerup", pad, 25, "touch", 3, 3);
+    return wait(1200);
+  }).then(function () {
+    ok(S.holding, "over a second after a stroke on a drawing it is still keeping quiet, ready for the next stroke");
+    return wait(1400);
+  }).then(function () {
+    ok(!S.holding && S.ghost && T.layer().classList.contains("holo-dim"), "by two and a half seconds that wait is over, while the fade from the tap carries on");
+    return wait(3400);
+  }).then(function () {
+    ok(S.ghost && T.layer().classList.contains("holo-dim"), "six seconds after a tap on it, it is still faded: long enough to read what was under it");
+    return wait(1600);
+  }).then(function () {
+    ok(!S.ghost && !T.layer().classList.contains("holo-dim"), "and by seven and a half seconds it is back");
+    // ---- switching off while it is animating ----
+    Hologram.off();
+    ok(!Hologram.isOn() && btn.getAttribute("aria-pressed") === "false" && localStorage.getItem("bs_holo") === "0", "off: not pressed, and remembered as 0");
+    ok(!shows(".ht-strut") && shows(".ht-slash") && shows(".ht-cut"), "off: the icon is struck through");
+    ok(T.layer() && S.bootDir < 0, "switched off while moving, it sinks back into the projector first");
+    return wait(1100);
+  }).then(function () {
+    ok(!T.layer() && !T.running() && !S.mounted && S.watch === 0, "then it is gone: no layer, no loop, no timer left behind");
+    // ---- reduced motion ----
+    S.reduce = true;
+    Hologram.toggle();
+    ok(Hologram.isOn() && T.layer() && !T.running(), "switched on under reduced motion it is a still picture: mounted, but no animation loop");
+    ok(S.sx < 100 && S.sx >= 0 && S.sy >= 0 && S.sy + S.ch <= S.vh && S.clock === 0 && S.tiltX === -0.25 && S.tiltY === 0.1, "parked in the bottom left corner, on screen, in its clearest pose");
+    ok(S.sx === Math.round(S.sx) && S.sy === Math.round(S.sy) && onGrid(), "on whole pixels, so the one frame these visitors get is not blurred");
+    ok(clear(T.canvas(), btn), "above its switch, or beside it where the screen is too short for that: never over it or under it");
+    Hologram.off();
+    ok(!T.layer() && !S.mounted, "off is instant when nothing is animating");
+    S.reduce = realReduce;
+
+    // ---------- 10. it keeps clear of the rest of the page ----------
+    // the "install the app" bar appears at the bottom of a phone, right where the switch lives
+    bar = document.createElement("div");
+    bar.id = "installbar"; bar.className = "installbar"; bar.style.minHeight = "110px";
+    bar.innerHTML = "<div class='ibtext'><b>Get the app</b><span>Install it.</span></div>";
+    document.body.appendChild(bar);
+    return wait(80);                                // the switch hears about it from a MutationObserver
+  }).then(function () {
+    ok(bar.offsetHeight >= 110 && clear(btn, bar) && btn.style.bottom !== "", "when the install bar appears the switch lifts itself clear of it, by itself");
+    firstLift = parseFloat(btn.style.bottom) || 0;
+    bar.querySelector("span").innerHTML = "Tap the Share button, then choose Add to Home Screen.<br>It opens<br>full screen<br>like any other<br>app.<br>And<br>one<br>more<br>line.";
+    return wait(80);
+  }).then(function () {
+    ok(bar.offsetHeight > 130 && clear(btn, bar) && parseFloat(btn.style.bottom) > firstLift, "when the bar swaps its words for taller ones the switch moves again (bar now " + bar.offsetHeight + "px)");
+    // the purple bar is sticky, so the hologram keeps below it
+    topbar = document.querySelector(".topbar");
+    topbar.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:5;height:" + Math.round(window.innerHeight * 0.3) + "px";
+    T.measure();
+    ok(S.by0 >= Math.round(window.innerHeight * 0.3), "its room starts below the purple bar, however tall that is (" + Math.round(S.by0) + "px down)");
+    // a very short screen: the purple bar takes nearly all of it
+    topbar.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:5;height:" + (window.innerHeight - 70) + "px";
+    T.placeButton();
+    var sw = btn.getBoundingClientRect();
+    ok(sw.top >= topbar.getBoundingClientRect().bottom && sw.bottom <= window.innerHeight,
+       "with no room for both bars it stays on screen and below the purple bar (top " + Math.round(sw.top) + " of " + window.innerHeight + ")");
+    topbar.style.cssText = "position:static";
+    document.body.removeChild(bar);
+    return wait(80);
+  }).then(function () {
+    ok(btn.style.bottom === "", "and when the install bar is dismissed the switch goes home");
+    T.measure();
+    // What happens in other circumstances: no styles, last month's styles, a first visit while
+    // the welcome is playing, a device that asked for less motion or more contrast, a family that
+    // switched it off, a small phone. Each is a little page of its own, with its own pretend
+    // device settings and its own pretend saved choice, loading the real script.
+    function page(o) {
+      var fr = document.createElement("iframe");
+      fr.style.cssText = "position:fixed;left:-900px;top:0;border:0;width:" + (o.width || 600) + "px;height:500px";
+      var stub = "<script>window.matchMedia = function (q) { var hit = " + JSON.stringify(o.media || "") + "; return { matches: !!hit && q.indexOf(hit) >= 0, media: q, " +
+        "addEventListener: function () {}, removeEventListener: function () {}, addListener: function () {}, removeListener: function () {} }; };" +
+        "Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: function () { return " + JSON.stringify(o.pref === undefined ? null : o.pref) + "; }, setItem: function () {}, removeItem: function () {} } });<\/script>";
+      fr.srcdoc = "<!DOCTYPE html><html><head>" + stub + (o.head === undefined ? "<link rel='stylesheet' href='css/styles.css'>" : o.head) + "</head><body>" + (o.body || "") + "<p>x</p><script src='js/hologram.js'><\/script></body></html>";
+      document.body.appendChild(fr);
+      return fr;
+    }
+    frames = {
+      none: page({ head: "" }),
+      old: page({ head: "<style>.holo-toggle{position:fixed;left:16px;bottom:88px;z-index:940}.holo-layer{position:fixed;inset:0;pointer-events:none}</style>" }),
+      good: page({}),
+      welcome: page({ body: "<div class='ws-stage'></div>" }),
+      reduce: page({ media: "prefers-reduced-motion" }),
+      forced: page({ media: "forced-colors" }),
+      contrast: page({ media: "prefers-contrast" }),
+      saidNo: page({ pref: "0" }),
+      reduceYes: page({ media: "prefers-reduced-motion", pref: "1" }),
+      small: page({ width: 320 })
+    };
+    return wait(2400);
+  }).then(function () {
+    function inside(fr) {
+      var w = fr.contentWindow, d = fr.contentDocument, h = w && w.Hologram, st = h ? h._test.state : {};
+      return { h: h, dead: !!st.dead, on: !!(h && h.isOn()), sw: d ? d.querySelectorAll(".holo-toggle").length : -1, layer: d ? d.querySelectorAll(".holo-layer").length : -1,
+        d: d, st: st, running: !!(h && h._test.running()) };
+    }
+    var fn = inside(frames.none), fo = inside(frames.old), fg = inside(frames.good), fw = inside(frames.welcome);
+    ok(fn.h && fn.dead && fn.sw === 0 && fn.layer === 0, "in a page with the script but no stylesheet rules it shows nothing at all: no switch, no layer");
+    if (fn.h) fn.h.on();
+    ok(fn.d.querySelectorAll(".holo-layer, .holo-toggle").length === 0 && fn.h && !fn.h.isOn(), "and asking for it by name there still shows nothing, and it does not claim to be on");
+    ok(fo.h && fo.dead && fo.sw === 0 && fo.layer === 0, "the same with an older edition of the rules, which would fit it badly");
+    ok(fg.h && !fg.dead && fg.on && fg.sw === 1 && fg.layer === 1 && fg.running, "with the right stylesheet and nothing asking otherwise it arrives, about a second after the page (so the checks around this one are not passing by accident)");
+    ok(fw.h && !fw.dead && fw.on && fw.sw === 1 && fw.layer === 0, "on a first visit, while the welcome is still playing, it waits its turn");
+    var fr1 = inside(frames.reduce), ff = inside(frames.forced), fc = inside(frames.contrast), fno = inside(frames.saidNo), fy = inside(frames.reduceYes), fs2 = inside(frames.small);
+    ok(fr1.h && !fr1.on && fr1.sw === 1 && fr1.layer === 0, "a device that asks for reduced motion gets no hologram until someone asks for it, only the switch");
+    ok(ff.h && !ff.on && ff.layer === 0, "the same for forced colours");
+    ok(fc.h && !fc.on && fc.layer === 0, "and for more contrast");
+    ok(fno.h && !fno.on && fno.sw === 1 && fno.layer === 0, "a family that switched it off finds it still off on their next visit");
+    ok(fy.h && fy.on && fy.layer === 1 && !fy.running && fy.st.clock === 0, "a family that switched it on under reduced motion gets the still picture, with no animation loop");
+    ok(fs2.h && fs2.layer === 1 && fs2.st.cw === 96 && fs2.st.ch === 120, "on a screen 320 wide the picture is 96 by 120, no bigger (" + fs2.st.cw + " by " + fs2.st.ch + ")");
+    var name;
+    for (name in frames) document.body.removeChild(frames[name]);
+    restorePref();
+
+    // ---------- 11. it is wired into the app ----------
+    function rule(sel, media) {
+      var sheets = document.styleSheets, n, k, m, r, rs;
+      for (n = 0; n < sheets.length; n++) {
+        try { rs = sheets[n].cssRules; } catch (e) { continue; }
+        for (k = 0; k < rs.length; k++) {
+          r = rs[k];
+          if (!media && r.selectorText === sel) return r;
+          if (media && r.media && r.media.mediaText.indexOf(media) >= 0) for (m = 0; m < r.cssRules.length; m++) if (r.cssRules[m].selectorText === sel) return r.cssRules[m];
+        }
+      }
+      return null;
+    }
+    var ring = rule(".holo-toggle:focus-visible");
+    ok(ring && /outline:\s*3px solid/.test(ring.cssText) && /255, 255, 255|#fff/.test(ring.style.boxShadow),
+       "the switch has a focus ring for keyboard users: a solid outline with a white band round it");
+    var calm = rule(".holo-layer, .holo-toggle", "prefers-reduced-motion");
+    ok(calm && /transition:\s*(none|all 0s)/.test(calm.cssText.replace(/ease 0s/g, "")), "under reduced motion its fades and the switch's hover are instant, not animated");
+    var paper = rule(".holo-layer, .holo-toggle", "print");
+    ok(paper && paper.style.display === "none" && paper.style.getPropertyPriority("display") === "important", "and on paper neither is printed, whatever else says otherwise");
+    var wiring = [
+      ["index.html", /<script src="js\/hologram\.js"><\/script>/, "index.html loads js/hologram.js"],
+      ["sw.js", /^[ \t]*"\.\/js\/hologram\.js",?[ \t]*$/m, "the service worker keeps it for offline use (a line of its own in the list, not commented out)"],
+      ["sw.js", /cache: "no-cache"/, "the service worker fetches its files fresh, so a new stylesheet arrives with the script that needs it"],
+      ["css/styles.css", /@media print\{\.holo-layer,\.holo-toggle\{display:none!important\}\}/, "the stylesheet keeps it out of printed worksheets"],
+      ["css/styles.css", /\.holo-layer\{position:fixed;top:0;right:0;bottom:0;left:0;/, "the layer is pinned with top, right, bottom and left, which every browser knows"],
+      ["css/styles.css", /\.holo-layer\.holo-dim,body\.inkon \.holo-layer\{opacity:\.2\}/, "the fade rule is the one measured above"],
+      ["css/styles.css", /\.holo-layer\.holo-touch\{opacity:\.45\}[\s\S]*\.holo-layer\.holo-dim,/, "the paler rule for fingers comes before the fade rule, so the fade wins"],
+      ["css/styles.css", /\.holo-toggle\{--holo-css:2;/, "the stylesheet says which edition of the rules it holds"],
+      ["js/hologram.js", /var STYLES = "2";/, "and the script asks for that same edition"],
+      ["js/hologram.js", /^(?![\s\S]*\u2014)[\s\S]*$/, "js/hologram.js is written without em dashes"],
+      ["audit_holo.html", /^(?![\s\S]*\u2014)[\s\S]*$/, "and so is this page"],
+      ["js/hologram.js", /^(?![\s\S]*(shadowBlur|Math\.random\(|=>))[\s\S]*$/, "no shadowBlur, no Math.random, no arrow functions in js/hologram.js"]
+    ];
+    var done = 0;
+    wiring.forEach(function (w) {
+      fetch(w[0]).then(function (res) { return res.text(); }).then(function (src) {
+        ok(w[1].test(src), w[2]);
+      }).catch(function () {
+        ok(false, w[2] + " (could not read " + w[0] + "; open this page from a web server, not from a file)");
+      }).then(function () { if (++done === wiring.length) paint(); });
+    });
+  }).catch(function (e) {
+    ok(false, "the audit itself stopped early: " + (e && e.message));
+    restorePref();
+    paint();
+  });
+});
+</script>
+</body></html>
