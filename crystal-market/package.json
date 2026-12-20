@@ -1,0 +1,13 @@
+{
+  "name": "facet-crystal-market",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Facet — a peer-to-peer marketplace for natural crystal jewelry",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/api.test.js",
+    "test:e2e": "node --disable-warning=ExperimentalWarning test/e2e.js"
+  }
+}

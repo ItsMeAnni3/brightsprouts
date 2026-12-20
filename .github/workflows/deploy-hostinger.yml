@@ -72,3 +72,4 @@ jobs:
             README.md
             APP-STORE.md
             books/*.raw.txt
+            crystal-market/**
