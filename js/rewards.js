@@ -25,6 +25,7 @@ const BADGES = [
   { id:"greenthumb",   e:"🌿", n:"Green Thumb",    d:"Grow a plant through its whole life cycle" },
   { id:"creator",      e:"🎨", n:"Creature Maker", d:"Make and save your own creature" },
   { id:"storyteller",  e:"✨", n:"Storyteller",    d:"Make a custom story with the Story Maker" },
+  { id:"comicmaker",   e:"💬", n:"Comic Creator",  d:"Make a comic in the Comic & Scene Studio" },
   { id:"mathwhiz",     e:"🧮", n:"Math Whiz",      d:"Get a perfect score in Math Race" },
   { id:"explorer",     e:"🗺️", n:"Explorer",       d:"Score 8 or more in the Flag Quiz" },
   { id:"speller",      e:"🐝", n:"Super Speller",  d:"Get a perfect score in the Spelling Bee" },

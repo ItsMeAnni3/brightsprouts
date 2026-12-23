@@ -20,6 +20,7 @@ accounts, lessons, stories, printing. No installation needed.
 | 🖨️ Printing | Every lesson and story has a Print button. Worksheets print with a Name/Date header, answer lines, and an **optional answer key** (parents' checkbox) |
 | 📖 Story Library | 50 original stories with morals, in 3 themes: Adventures, Kids Helping Strangers, and Helping at Home — each with discussion questions |
 | ✨ Story Maker | Parents enter their child's name, a sidekick, a setting, a theme, and a value — the app writes a personalized story with a moral, ready to print |
+| 🎬 Comic & Scene Studio | Turns a free classic book, a library story, pasted text or a one-line idea into a scene script, a comic script and drawn pages, as anime, manga (right to left) or a kids' comic. Edit every word, print, or print empty panels to draw in. Runs on the device with rules and templates, no AI and no network, so the privacy promise holds; speakers it had to guess are marked ❓. Free plan: 2 (`comics` in `RULES`). Files: `js/comic-engine.js`, `js/comic-studio.js`; audit: `audit_comic.html` |
 | 👤 Accounts | Sign up / log in / account page. Data is stored in the browser (see "Going live" below) |
 | ⭐ Monetization | Free plan (Grades 1–2, 10 stories, 2 custom stories) vs Premium **$6.99/month + state sales tax** (everything included). Locked content shows 🔒 and funnels users to sign up or upgrade |
 

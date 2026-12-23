@@ -2255,3 +2255,142 @@ img.imgoffline{background:#f7f4ff;border:1px dashed #d9d2ee;border-radius:10px;
   background: #fff3e0; color: #7a4a1d; font-size: .9rem;
 }
 @media (prefers-reduced-motion: reduce) { .lessonvid-poster { transition: none; } }
+
+/* ============ Comic & Scene Studio (js/comic-studio.js) ============ */
+.cs-step{font-size:1.15rem;color:var(--purple-dark);margin:22px 0 10px}
+.cs-step:first-child{margin-top:0}
+.cs-hint{font-size:.88rem;color:#6a668c;line-height:1.5;margin:8px 0}
+.cs-private{font-size:.85rem;color:#6a668c;margin-top:12px;text-align:center}
+.cs-go{width:100%;font-size:1.15rem;padding:15px;margin-top:10px}
+.cs-file{display:inline-block;margin-top:8px;cursor:pointer}
+.cs-file input{position:absolute;width:1px;height:1px;opacity:0;padding:0}
+.cs-file:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+.field label.cs-file{display:inline-block;font-size:.85rem}
+.cs-styles{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.cs-style{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;background:#fff;color:var(--ink);
+  border:3px solid #e5e1f5;border-radius:18px;padding:16px 14px;font-size:.88rem;line-height:1.45}
+.cs-style b{font-family:var(--display);font-size:1.15rem}
+.cs-style .cs-semoji{font-size:2rem;line-height:1}
+.cs-style.on{border-color:var(--purple);background:#f4f0ff}
+.cs-saved{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px}
+.cs-saved h3{overflow-wrap:anywhere}
+.cs-saved p{font-size:.85rem;color:#6a668c;margin:4px 0 10px}
+.cs-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.cs-lab{font-weight:700;font-size:.9rem}
+.cs-pill{background:#fff;border:2px solid #d9d3ee;color:var(--purple-dark);border-radius:999px;padding:7px 14px;font-weight:700;font-size:.85rem}
+.cs-pill.on{background:var(--purple);border-color:var(--purple);color:#fff}
+.cs-del{color:#c9184a;border-color:#f3b9ca}
+.cs-title{margin:14px 0 8px}
+.cs-note{background:#fff6e5;border-left:6px solid var(--yellow);border-radius:10px;padding:12px 16px;margin-bottom:16px;line-height:1.5;font-size:.93rem}
+.cs-link{background:none;border:none;color:var(--purple-dark);font-weight:700;text-decoration:underline;font-size:inherit;padding:4px}
+.cs-read{text-align:center;font-weight:700}
+
+/* scripts */
+.cs-script h2{margin-bottom:6px}
+.cs-log{font-size:1.02rem;color:#57547a;line-height:1.6}
+.cs-scene,.cs-cpage{border-top:2px dashed #e0dcf0;padding-top:18px;margin-top:20px}
+.cs-scene h3,.cs-cpage h3{color:var(--purple-dark);margin-bottom:10px;overflow-wrap:anywhere}
+.cs-scene h3 small,.cs-cpage h3 small{font-weight:500;color:#6a668c;font-size:.8em}
+.cs-mark{display:inline-block;background:var(--ink);color:#fff;font-weight:700;font-size:.8rem;border-radius:8px;padding:5px 12px;margin-bottom:10px}
+.cs-info{display:grid;grid-template-columns:max-content 1fr;gap:5px 14px;background:#f4f0ff;border-radius:14px;padding:13px 17px;margin-bottom:16px;font-size:.9rem;line-height:1.5}
+.cs-info dt{font-weight:700;color:var(--purple-dark)}
+.cs-act{line-height:1.65;margin:12px 0}
+.cs-dlg{max-width:520px;margin:14px auto;text-align:center;line-height:1.55}
+.cs-dlg b{text-transform:uppercase;letter-spacing:.04em;font-size:.88rem}
+.cs-dlg i{display:block;font-size:.86rem;color:#6a668c}
+.cs-sfxline{color:#b52f63;font-weight:700;margin:10px 0}
+.cs-sfxline small{color:#6a668c;font-weight:500}
+.cs-cut,.cs-pn{display:grid;grid-template-columns:150px 1fr;gap:16px;border-top:1px solid #eee9fa;padding:10px 0}
+.cs-cutno,.cs-pnno{font-size:.8rem;color:#6a668c;line-height:1.5}
+.cs-cutno b,.cs-pnno b{display:block;color:var(--ink);font-size:.95rem}
+.cs-cutno span{display:block}
+.cs-draw{background:#eef6ff;border-radius:10px;padding:9px 13px;line-height:1.55;margin-bottom:8px}
+.cs-l{line-height:1.6;margin:6px 0}
+.cs-edit{border:2px solid #e5e1f5;border-radius:12px;padding:9px 11px;margin:8px 0;background:#fff}
+.cs-edit.cs-e-line{border-left:6px solid var(--purple)}
+.cs-edit.cs-e-action{border-left:6px solid var(--blue)}
+.cs-edit.cs-e-caption{border-left:6px solid var(--yellow)}
+.cs-edit.cs-e-sfx{border-left:6px solid var(--pink)}
+.cs-edit.cs-unsure{background:#fff6e5}
+.cs-erow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.83rem;font-weight:700;margin-bottom:6px}
+.cs-erow select,.cs-erow input{border:2px solid #d9d3ee;border-radius:8px;padding:6px 8px;font-size:.88rem;font-family:inherit;max-width:100%;background:#fff;color:var(--ink)}
+.cs-edit textarea{width:100%;border:none;background:transparent;font:inherit;color:inherit;line-height:1.5;resize:vertical;field-sizing:content}
+.cs-x{margin-left:auto;background:#ffe5ec;color:#c9184a;border:none;border-radius:50%;width:30px;height:30px;font-weight:700}
+.cs-add{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.cs-sedit{background:#f4f0ff;border-radius:12px;padding:10px 13px;margin-bottom:10px}
+
+/* the drawn pages: words sit in normal flow at the top of a panel and the characters stand below
+   them, so a long line makes the panel taller instead of covering somebody's face */
+.cs-page{position:relative;background:#fff;max-width:800px;margin:0 auto 26px;padding:20px 20px 34px;border-radius:6px;
+  box-shadow:0 8px 28px rgba(45,42,74,.2);display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:minmax(270px,auto);gap:12px}
+.cs-ptitle{grid-column:1/-1;text-align:center;font-size:1.9rem;align-self:center;overflow-wrap:anywhere}
+.cs-page:has(.cs-ptitle){grid-template-rows:auto}
+.cs-no{position:absolute;bottom:9px;left:0;right:0;text-align:center;font-size:.8rem;font-weight:700;color:#6a668c}
+.cs-panel{grid-column:span var(--w);position:relative;overflow:hidden;border:3px solid #22203a;display:flex;flex-direction:column;justify-content:space-between;background:#fff;isolation:isolate;min-width:0}
+.cs-kids .cs-panel{border-radius:18px;border-width:4px}
+.cs-art{position:absolute;inset:0;z-index:-1}
+.cs-bg{width:100%;height:100%;display:block}
+.cs-words{display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:10px}
+.cs-cap{background:#fff8dc;border:2px solid #22203a;padding:6px 10px;font-size:.84rem;line-height:1.4;color:#22203a;max-width:94%;text-align:left}
+.cs-actcap{order:3;position:relative;z-index:1;align-self:center;margin:0 8px 8px;background:rgba(255,255,255,.94);border-width:1.5px;font-size:.78rem}
+.cs-bub{position:relative;background:#fff;border:2.5px solid #22203a;border-radius:20px;padding:8px 14px;font-family:var(--display);font-size:.95rem;line-height:1.32;color:#22203a;max-width:86%;text-align:center;overflow-wrap:anywhere}
+.cs-bub::before,.cs-bub::after{content:"";position:absolute;inset-inline-start:26px;bottom:-12px;border:7px solid transparent;border-top:12px solid #22203a;border-bottom:0}
+.cs-bub::after{bottom:-7.5px;border-top-color:#fff}
+.cs-page[dir=rtl] .cs-bub::before,.cs-page[dir=rtl] .cs-bub::after{left:auto;right:26px}
+.cs-b2{align-self:flex-end}
+.cs-b2::before,.cs-b2::after{left:auto;right:26px}
+.cs-page[dir=rtl] .cs-b2::before,.cs-page[dir=rtl] .cs-b2::after{right:auto;left:26px}
+.cs-off::before,.cs-off::after{display:none}
+.cs-b-shouts{font-weight:700;font-size:1.05rem;border-width:4px;border-radius:7px;transform:rotate(-1.4deg)}
+.cs-b-whispers{border-style:dashed;font-size:.86rem}
+.cs-b-thinks{border-radius:30px;font-style:italic}
+.cs-b-thinks::before,.cs-b-thinks::after{border:2px solid #22203a;background:#fff;border-radius:50%;width:10px;height:10px;bottom:-14px}
+.cs-b-thinks::after{width:6px;height:6px;bottom:-23px;inset-inline-start:20px}
+.cs-figs{order:2;display:flex;justify-content:center;align-items:flex-end;gap:6px;min-height:120px;padding:0 8px;margin-top:auto}
+.cs-fig{flex:0 1 160px;min-width:0;text-align:center;position:relative}
+.cs-fig svg{display:block;width:100%;height:150px;overflow:visible}
+.cs-sh-wide .cs-fig svg{height:128px}
+.cs-sh-close .cs-fig svg{height:172px}
+.cs-fig span{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);background:#22203a;color:#fff;font-size:.68rem;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.cs-sfx{order:1;align-self:flex-end;margin:4px 12px;font-family:var(--display);font-weight:700;font-size:1.65rem;line-height:1;color:#ff3d7f;transform:rotate(-9deg);
+  -webkit-text-stroke:6px #fff;paint-order:stroke fill;text-align:center;pointer-events:none}
+.cs-sfx small{display:block;font-size:.62em;margin-top:3px}
+/* manga is printed in black ink: grey the art and lay a dot screen over it */
+.cs-manga .cs-art,.cs-manga .cs-fig svg,.cs-char.cs-manga svg{filter:grayscale(1) contrast(1.12)}
+.cs-manga .cs-art::after{content:"";position:absolute;inset:0;background:radial-gradient(#000 24%,transparent 26%) 0 0/5px 5px;opacity:.13}
+.cs-manga .cs-cap{background:#fff}
+.cs-manga .cs-sfx{color:#111}
+.cs-anime{background:#17162b}
+.cs-anime .cs-ptitle,.cs-anime .cs-no{color:#fff}
+.cs-blank .cs-panel{background:#fff}
+.cs-drawme{font-size:.76rem;color:#6a668c;line-height:1.45;padding:0 6px 8px;width:100%;text-align:center}
+.cs-blank .cs-figs{min-height:170px}
+.cs-castgrid{margin-bottom:14px}
+.cs-char{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;line-height:1.5;font-size:.92rem}
+.cs-char.cs-anime{background:var(--card)}
+.cs-char svg{display:block;height:170px;margin:0 auto 10px}
+.cs-char .field{margin-bottom:10px}
+.cs-role{color:var(--purple-dark);font-weight:700;font-size:.84rem;margin-bottom:6px}
+@media (max-width:620px){
+  .cs-page{grid-auto-rows:auto;padding:12px 12px 30px}
+  .cs-panel{grid-column:1/-1;min-height:260px}
+  .cs-cut,.cs-pn{grid-template-columns:1fr;gap:4px}
+  .cs-info{grid-template-columns:1fr;gap:1px}
+  .cs-info dd{margin-bottom:7px}
+}
+@media print{
+  .bs-toast{display:none}
+  .cs-page{box-shadow:none;max-width:none;zoom:.8;min-height:290mm;align-content:stretch;margin:0;padding:0 0 8mm;grid-template-columns:repeat(12,1fr);grid-auto-rows:minmax(40mm,auto);gap:3mm;break-inside:avoid;break-after:page}
+  .cs-page:has(.cs-ptitle){min-height:270mm}
+  .cs-fig svg,.cs-sh-close .cs-fig svg{height:120px}
+  .cs-figs{min-height:100px}
+  .cs-page:last-child{break-after:auto}
+  .cs-panel{grid-column:span var(--w);min-height:0;break-inside:avoid}
+  .cs-art,.cs-fig,.cs-cap,.cs-bub,.cs-sfx,.cs-char,.cs-info,.cs-mark{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .cs-anime{background:none}
+  .cs-anime .cs-ptitle,.cs-anime .cs-no{color:#22203a}
+  .cs-read{display:none}
+  .cs-pn,.cs-cut,.cs-char{break-inside:avoid}
+  .cs-pn,.cs-cut{grid-template-columns:38mm 1fr}
+  .cs-edit select,.cs-x,.cs-add,.cs-sedit{display:none}
+}

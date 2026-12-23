@@ -462,9 +462,9 @@ const RULES = {
   // Feelings & Kindness (25) is free for everyone: it carries child-safety guidance
   // (say stop, walk away, tell a trusted grown-up) that no child should hit a paywall to reach.
   // Phonics is no longer a category; it lives in K–Grade 7 and follows each grade's own access.
-  guest:   { grades: [0, 1, 15, 16, 25],    stories: 3,  custom: 0 },
-  free:    { grades: [0, 1, 2, 15, 16, 25], stories: 10, custom: 2 },
-  premium: { grades: "all",  stories: "all", custom: "all" }
+  guest:   { grades: [0, 1, 15, 16, 25],    stories: 3,  custom: 0, comics: 0 },
+  free:    { grades: [0, 1, 2, 15, 16, 25], stories: 10, custom: 2, comics: 2 },
+  premium: { grades: "all",  stories: "all", custom: "all", comics: "all" }
 };
 // IMPORTANT: this is only what the page SAYS the price is. What a customer is actually charged
 // is set in Stripe, on the product behind STRIPE_PAYMENT_LINK below. Changing this line alone
@@ -2171,7 +2171,7 @@ function libraryView() {
   return `<div class="view">
     <button class="btn btn-ghost btn-sm no-print" onclick="App.go('lessons')">← All Grades</button>
     <h1 style="margin-top:14px">📖 Books &amp; Stories</h1>
-    <p class="subtitle">Everything to read in one place: bedtime stories, a story starring your own child, and a shelf of free classic books.</p>
+    <p class="subtitle">Everything to read in one place: bedtime stories, a story starring your own child, a comic studio, and a shelf of free classic books.</p>
     <div class="grid grid-3 gtiles">
       ${card("App.go('stories')", "📖", "Story Library",
              "50 read-aloud stories, each with a moral value to talk about together.",
@@ -2179,6 +2179,9 @@ function libraryView() {
       ${card("App.go('maker')", "✨", "Story Maker",
              "Make your child the hero of a one-of-a-kind story you can print and keep.",
              left !== Infinity ? `${left} free ${left === 1 ? "story" : "stories"} remaining` : "")}
+      ${typeof ComicStudio === "undefined" ? "" : card("App.go('comic')", "🎬", "Comic &amp; Scene Studio",
+             "Turn a book or your own idea into an anime scene, a manga or a kids' comic, with a script and pages to print.",
+             ComicStudio.left() !== Infinity ? `${ComicStudio.left()} free ${ComicStudio.left() === 1 ? "comic" : "comics"} remaining` : "")}
       ${card("App.openGrade(15)", "📚", "Free Classic Books",
              "A shelf of famous children's books to read right here, free: Alice in Wonderland, Peter Pan, The Jungle Book and more.",
              "Always free")}
@@ -2471,7 +2474,7 @@ function pricingView() {
           <li>Creature Maker &amp; Build It!</li>
           <li>All ${gameCount()} arcade games</li>
           <li>Sprout the chat helper, with the microphone</li>
-          <li>10 moral-value stories · 2 custom stories</li>
+          <li>10 moral-value stories · 2 custom stories · 2 comics</li>
           <li>Printable worksheets &amp; answer keys</li>
           <li class="no">Grades 3–12</li>
           <li class="no">The 18 "Let's Learn" subject categories</li>
@@ -2500,6 +2503,7 @@ function pricingView() {
           <li>Tap-to-hear Spanish &amp; phonics audio, and read-aloud on every lesson</li>
           <li>Tracing, Trace &amp; Draw and the colouring book</li>
           <li>The full moral-story library + unlimited custom stories</li>
+          <li><b>The Comic &amp; Scene Studio, unlimited</b>: turn any classic book, or your child's own idea, into an anime scene script, a manga or a kids' comic to print</li>
           <li>The interactive 3D Globe, all ${gameCount()} arcade games &amp; the rewards system</li>
           <li>Ask <b>Sprout</b>, the friendly helper who answers questions from the site's own lessons. Type it or say it out loud</li>
           <li>Works offline, and installs like an app on a phone or tablet</li>
@@ -4223,7 +4227,9 @@ function render() {
     pricing: pricingView, auth: authView, account: accountView,
     contact: contactView, game: gameView, rewards: rewardsView, globe: globeView,
     shop: shopView, cart: cartView, privacy: privacyView,
-    schedule: scheduleView, assessment: assessmentView
+    schedule: scheduleView, assessment: assessmentView,
+    // the audit_*.html pages load app.js without the studio, so it is optional here
+    comic: typeof ComicStudio !== "undefined" ? ComicStudio.view : homeView
   };
   // The top bar ships an emoji in the HTML so there is something there before any script runs.
   // Once the logo is available, swap in the real mark.
@@ -4265,7 +4271,7 @@ function mountInk() {
   Ink.attach(card, "bs_ink_" + state.grade + "_" + state.subject + "_" + unit);
   if (typeof App !== "undefined" && App.inkPaintPens) App.inkPaintPens();
 }
-// Optional deep links: #lessons, #stories, #maker, #pricing, #privacy, #lesson-3-science, #story-12
+// Optional deep links: #lessons, #stories, #maker, #comic, #pricing, #privacy, #lesson-3-science, #story-12
 function applyHash() {
   const h = (location.hash || "").slice(1);
   if (!h) return;
@@ -4287,7 +4293,7 @@ function applyHash() {
       state.view = "auth";
     }
     history.replaceState(null, "", location.pathname);
-  } else if (["home", "lessons", "stories", "maker", "library", "pricing", "privacy", "contact", "game", "rewards", "globe", "shop", "cart", "schedule", "assessment"].includes(h)) {
+  } else if (["home", "lessons", "stories", "maker", "library", "pricing", "privacy", "contact", "game", "rewards", "globe", "shop", "cart", "schedule", "assessment", "comic"].includes(h)) {
     state.view = h;
   }
 }
