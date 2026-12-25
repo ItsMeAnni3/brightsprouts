@@ -62,7 +62,8 @@ const ComicMotion = (function () {
   const grey = (st, inside) => st === "manga" ? `<filter id="g" x="-10%" y="-10%" width="120%" height="120%"><feColorMatrix type="saturate" values="0"/></filter><g filter="url(#g)">${inside}</g>` : inside;
   function figurePic(name, mood, face) {
     const c = P.p.cast.find(x => x.name === name) || { name };
-    return art(["f", name, c.kind, mood, face].join("|"), () => `<svg xmlns="http://www.w3.org/2000/svg" width="${FW}" height="${FH}" viewBox="${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}">${grey(P.look, ComicStudio._draw.figure(c, mood, P.look, face))}</svg>`, FW, FH);
+    const kind = ComicFaces.of(P.p, c);
+    return art(["f", name, c.kind, kind, c.shape, mood, face].join("|"), () => `<svg xmlns="http://www.w3.org/2000/svg" width="${FW}" height="${FH}" viewBox="${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}">${grey(P.look, ComicStudio._draw.figure(c, mood, P.look, face, kind))}</svg>`, FW, FH);
   }
   const OVER = 1.3;     // the background is bigger than the frame, so the camera has room to move
   const isPlain = pn => pn && pn.shot === "close" && pn.mood !== "calm";
