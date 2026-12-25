@@ -1,0 +1,206 @@
+/* Light Loom Comics. The colours are the four inks comics are printed with, used as woven threads. */
+@font-face{font-family:"Dela Gothic One";src:url(fonts/dela-gothic-one-latin-400-normal.woff2);font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible";src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2);font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:700;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2);font-display:swap}
+@font-face{font-family:"Comic Neue";src:url(fonts/comic-neue-latin-400-normal.woff2);font-display:swap}
+@font-face{font-family:"Comic Neue";font-weight:700;src:url(fonts/comic-neue-latin-700-normal.woff2);font-display:swap}
+:root{color-scheme:light;--ink:#14131a;--c:#00a3da;--m:#e5007d;--y:#ffd500;--line:#c9c8d0}
+*{box-sizing:border-box;margin:0;min-width:0}
+body{background:#fff;color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",Verdana,sans-serif;overflow-x:clip}
+h1,h2,.brand{font-family:"Dela Gothic One",Impact,sans-serif;font-weight:400;line-height:1.1;text-wrap:balance}
+h1{font-size:clamp(2rem,5.5vw,3.1rem)}h2{font-size:1.35rem;margin-bottom:14px}h3{line-height:1.25}
+a{color:inherit;text-underline-offset:3px}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--c);outline-offset:3px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 24px;padding:14px max(4vw,16px);border-bottom:8px solid;border-image:linear-gradient(90deg,var(--c) 0 34%,var(--m) 0 67%,var(--y) 0) 1}
+.brand{display:flex;align-items:center;gap:11px;font-size:1.35rem;text-decoration:none}.brand svg{width:38px;height:38px}
+.top nav{display:flex;gap:20px}.top nav a{padding:10px 0;font-weight:700}
+main{max-width:1160px;margin:0 auto;padding:clamp(26px,4vw,48px) 16px 64px}
+section{margin-top:36px}.lede{font-size:1.1rem;margin-top:10px}
+footer{display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;background:var(--ink);color:#fff;padding:24px max(4vw,16px)}
+.btn{display:inline-block;border:2px solid var(--ink);background:#fff;border-radius:4px;padding:10px 18px;font-weight:700;min-height:44px;text-decoration:none}
+.btn:hover{background:#f0f0f3}.btn-primary{background:var(--ink);color:#fff}.btn-primary:hover{background:#383644}.btn-gold{background:var(--y)}.btn-gold:hover{background:#ffe14d}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.tabs button,.cs-pill{border:2px solid var(--line);background:#fff;border-radius:4px;padding:9px 15px;font-weight:700;min-height:44px}
+.tabs button.active,.cs-pill.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.srcs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.src{text-align:left;border:4px solid transparent;border-radius:6px;padding:24px 22px;min-height:150px;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;font-size:1.02rem;position:relative}
+.src b{font:400 clamp(1.25rem,2.6vw,1.7rem)/1.1 "Dela Gothic One",Impact,sans-serif}
+.src-book{background:#5fcdf2}.src-idea{background:#ff8cc4}.src-own{background:#ffe04a}.src.on{border-color:var(--ink)}
+.src.on::after,.cs-style.on::after{content:"Selected";position:absolute;top:10px;right:10px;background:var(--ink);color:#fff;font-size:.8rem;font-weight:700;padding:3px 9px;border-radius:3px}
+.cs-styles{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+.cs-style{position:relative;display:flex;flex-direction:column;gap:3px;text-align:left;background:#fff;border:3px solid var(--line);border-radius:6px;padding:0 12px 14px;overflow:hidden;font-size:.92rem;line-height:1.4}
+.cs-style.on{border-color:var(--ink);background:#fff3b0}.cs-style b{font-size:1.15rem}
+.sample{position:relative;display:block;height:150px;margin:0 -12px 10px;overflow:hidden;isolation:isolate;border-bottom:3px solid var(--ink)}
+.sample>svg{position:absolute;left:0;right:0;bottom:-6px;margin:auto;height:128px;width:100%}
+.sample.cs-manga{filter:grayscale(1) contrast(1.15)}
+.maker-form{display:grid;grid-template-columns:1fr 1fr;gap:18px}.full{grid-column:1/-1}
+.field label{display:block;font-weight:700;margin-bottom:6px}
+.field input:not([type=file]),.field select,.field textarea{width:100%;border:2px solid #77757f;border-radius:4px;background:#fff;padding:11px 12px;min-height:48px}
+.field select:disabled{color:#66646e;background:#f0f0f3}.field textarea{resize:vertical;display:block}.field textarea+.btn{margin-top:10px}
+.field .cs-file{display:inline-block;margin:10px 0 0}.cs-file input{position:absolute;width:1px;height:1px;opacity:0}.cs-file:focus-within{outline:3px solid var(--c);outline-offset:3px}
+.cs-hint{color:#55535f;font-size:.95rem;margin-top:10px}
+.cs-go{width:100%;font-size:1.25rem;padding:17px;margin-top:30px}
+.error-msg{background:#ffe1ef;border:2px solid var(--m);border-radius:4px;padding:11px 15px;margin-top:20px;font-weight:700}
+.cs-note{background:#fff7cc;border-radius:4px;padding:12px 16px;margin-bottom:18px}
+.cs-report{margin:-8px 0 18px}
+.cs-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.field .cs-row .btn{margin:0}
+.cs-mic{display:inline-flex;align-items:center;gap:8px}.cs-mic.on{background:var(--m);border-color:var(--m);color:#fff}.cs-mic.on svg{animation:hear 1.2s ease-in-out infinite}@keyframes hear{50%{transform:scale(1.25)}}@media(prefers-reduced-motion:reduce){.cs-mic.on svg{animation:none}}
+.cs-heard{min-height:1.5em;margin-top:8px;font-style:italic}.cs-heard:empty{min-height:0;margin:0}.cs-micask{margin-top:14px}.cs-micask .btn{margin:12px 8px 0 0}.cs-micask p+p,.cs-micask .btn+p{margin-top:10px}
+.cs-drop{border:3px dashed #a9a7b5;border-radius:6px;padding:18px}.cs-drop.over{border-color:var(--c);background:#eafaff}.field.cs-drop .cs-file{margin:0}.cs-got{margin-top:10px;font-weight:700}
+.cs-agree{display:flex;gap:12px;align-items:flex-start;margin-top:12px;font-weight:700;cursor:pointer}.cs-agree input{width:24px;height:24px;flex:none;accent-color:var(--ink)}
+.cs-alt{width:100%;margin-top:10px}.btn:disabled{opacity:.65;cursor:default}
+.q{display:inline-grid;place-items:center;width:1.35em;height:1.35em;border-radius:50%;background:var(--y);font-style:normal;font-weight:700;font-size:.9em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.cs-saved{border:2px solid var(--line);border-radius:6px;padding:16px}.cs-saved h3{overflow-wrap:anywhere}.cs-saved p{color:#55535f;margin:4px 0 12px}
+.cs-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}.cs-lab{font-weight:700;margin-right:4px}
+.subtitle{margin:8px 0 18px;color:#55535f}.cs-title{margin:14px 0 8px}.cs-del{border-color:#c2006a;color:#c2006a}
+.cs-link{background:none;border:0;text-decoration:underline;font-weight:700;padding:4px}.cs-read{text-align:center;margin-bottom:16px}
+.cs-castgrid{margin-bottom:18px}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:30px 0}.plan{margin:0;background:#5fcdf2;border-radius:6px;padding:26px}.plan-p{background:var(--y)}.big{font:400 clamp(1.5rem,4.5vw,2.5rem)/1.15 "Dela Gothic One",Impact,sans-serif;margin-bottom:12px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,90px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:4px;visibility:hidden;transition:transform .2s;z-index:9;width:max-content;max-width:90vw}#toast.show{transform:translate(-50%,0);visibility:visible}
+.print-only{display:none}
+@media(max-width:900px){.cs-styles{grid-template-columns:repeat(6,1fr)}.cs-style{grid-column:span 2}}
+@media(max-width:560px){.cs-style{grid-column:span 3}.maker-form{grid-template-columns:1fr}.srcs{gap:10px;grid-template-columns:1fr 1fr}.src{padding:44px 14px 16px;min-height:170px;font-size:.95rem}.src-own{grid-column:1/-1;min-height:120px}.sample{height:120px}.sample>svg{height:104px}.plans{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* scripts */
+.cs-script h2{margin-bottom:6px}
+.cs-log{font-size:1.02rem;color:#55535f;line-height:1.6}
+.cs-scene,.cs-cpage{border-top:2px dashed #e0dcf0;padding-top:18px;margin-top:20px}
+.cs-scene h3,.cs-cpage h3{color:var(--ink);margin-bottom:10px;overflow-wrap:anywhere}
+.cs-scene h3 small,.cs-cpage h3 small{font-weight:500;color:#55535f;font-size:.8em}
+.cs-mark{display:inline-block;background:var(--ink);color:#fff;font-weight:700;font-size:.8rem;border-radius:8px;padding:5px 12px;margin-bottom:10px}
+.cs-info{display:grid;grid-template-columns:max-content 1fr;gap:5px 14px;border-block:2px solid var(--ink);padding:13px 0;margin-bottom:16px;font-size:.95rem}
+.cs-info dt{font-weight:700;color:var(--ink)}
+.cs-act{line-height:1.65;margin:12px 0}
+.cs-dlg{max-width:520px;margin:14px auto;text-align:center;line-height:1.55}
+.cs-dlg b{text-transform:uppercase;letter-spacing:.04em;font-size:.88rem}
+.cs-dlg i{display:block;font-size:.86rem;color:#55535f}
+.cs-sfxline{color:#c2006a;font-weight:700;margin:10px 0}
+.cs-sfxline small{color:#55535f;font-weight:500}
+.cs-cut,.cs-pn{display:grid;grid-template-columns:150px 1fr;gap:16px;border-top:1px solid #eee9fa;padding:10px 0}
+.cs-cutno,.cs-pnno{font-size:.8rem;color:#55535f;line-height:1.5}
+.cs-cutno b,.cs-pnno b{display:block;color:var(--ink);font-size:.95rem}
+.cs-cutno span{display:block}
+.cs-draw{background:#e6f6fc;border-radius:10px;padding:9px 13px;line-height:1.55;margin-bottom:8px}
+.cs-l{line-height:1.6;margin:6px 0}
+.cs-edit{border:2px solid #e5e1f5;border-radius:12px;padding:9px 11px;margin:8px 0;background:#fff}
+.cs-edit.cs-e-line{border-left:6px solid var(--m)}
+.cs-edit.cs-e-action{border-left:6px solid var(--c)}
+.cs-edit.cs-e-caption{border-left:6px solid var(--y)}
+.cs-edit.cs-e-sfx{border-left:6px solid var(--ink)}
+.cs-edit.cs-unsure{background:#fff7cc}
+.cs-erow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.83rem;font-weight:700;margin-bottom:6px}
+.cs-erow select,.cs-erow input{border:2px solid #d9d3ee;border-radius:8px;padding:6px 8px;font-size:.88rem;font-family:inherit;max-width:100%;background:#fff;color:var(--ink)}
+.cs-edit textarea{width:100%;border:none;background:transparent;font:inherit;color:inherit;line-height:1.5;resize:vertical;field-sizing:content}
+.cs-x{margin-left:auto;background:#ffe5ec;color:#c9184a;border:none;border-radius:50%;width:30px;height:30px;font-weight:700}
+.cs-add{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.cs-sedit{background:#f3f3f5;border-radius:12px;padding:10px 13px;margin-bottom:10px}
+
+/* the drawn pages: words sit in normal flow at the top of a panel and the characters stand below
+   them, so a long line makes the panel taller instead of covering somebody's face */
+.cs-page{position:relative;background:#fff;max-width:800px;margin:0 auto 26px;padding:20px 20px 34px;border-radius:6px;
+  box-shadow:0 8px 28px rgba(45,42,74,.2);display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:minmax(270px,auto);gap:12px}
+.cs-ptitle{font-family:"Dela Gothic One",Impact,sans-serif;font-weight:400;grid-column:1/-1;text-align:center;font-size:1.9rem;align-self:center;overflow-wrap:anywhere}
+.cs-page:has(.cs-ptitle){grid-template-rows:auto}
+.cs-no{position:absolute;bottom:9px;left:0;right:0;text-align:center;font-size:.8rem;font-weight:700;color:#55535f}
+.cs-panel{grid-column:span var(--w);position:relative;overflow:hidden;border:3px solid var(--ink);display:flex;flex-direction:column;justify-content:space-between;background:#fff;isolation:isolate;min-width:0}
+.cs-kids .cs-panel{border-radius:18px;border-width:4px}
+.cs-art{position:absolute;inset:0;z-index:-1}
+.cs-bg{width:100%;height:100%;display:block}
+.cs-words{display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:10px}
+.cs-cap{background:#fff8dc;border:2px solid var(--ink);padding:6px 10px;font-size:.84rem;line-height:1.4;color:var(--ink);max-width:94%;text-align:left}
+.cs-actcap{order:3;position:relative;z-index:1;align-self:center;margin:0 8px 8px;background:rgba(255,255,255,.94);border-width:1.5px;font-size:.78rem}
+.cs-bub{position:relative;background:#fff;border:2.5px solid var(--ink);border-radius:20px;padding:8px 14px;font-family:"Comic Neue","Comic Sans MS",cursive;font-size:.95rem;line-height:1.32;color:var(--ink);max-width:86%;text-align:center;overflow-wrap:anywhere}
+.cs-bub::before,.cs-bub::after{content:"";position:absolute;inset-inline-start:26px;bottom:-12px;border:7px solid transparent;border-top:12px solid var(--ink);border-bottom:0}
+.cs-bub::after{bottom:-7.5px;border-top-color:#fff}
+.cs-page[dir=rtl] .cs-bub::before,.cs-page[dir=rtl] .cs-bub::after{left:auto;right:26px}
+.cs-b2{align-self:flex-end}
+.cs-b2::before,.cs-b2::after{left:auto;right:26px}
+.cs-page[dir=rtl] .cs-b2::before,.cs-page[dir=rtl] .cs-b2::after{right:auto;left:26px}
+.cs-off::before,.cs-off::after{display:none}
+.cs-b-shouts{font-weight:700;font-size:1.05rem;border-width:4px;border-radius:7px;transform:rotate(-1.4deg)}
+.cs-b-whispers{border-style:dashed;font-size:.86rem}
+.cs-b-thinks{border-radius:30px;font-style:italic}
+.cs-b-thinks::before,.cs-b-thinks::after{border:2px solid var(--ink);background:#fff;border-radius:50%;width:10px;height:10px;bottom:-14px}
+.cs-b-thinks::after{width:6px;height:6px;bottom:-23px;inset-inline-start:20px}
+.cs-figs{order:2;display:flex;justify-content:center;align-items:flex-end;gap:6px;min-height:120px;padding:0 8px;margin-top:auto}
+.cs-fig{flex:0 1 160px;min-width:0;text-align:center;position:relative}
+.cs-fig svg{display:block;width:100%;height:150px;overflow:visible}
+.cs-sh-wide .cs-fig svg{height:128px}
+.cs-sh-close .cs-fig svg{height:172px}
+.cs-fig span{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:.68rem;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.cs-sfx{order:1;align-self:flex-end;margin:4px 12px;font-family:"Comic Neue","Comic Sans MS",cursive;font-weight:700;font-size:1.65rem;line-height:1;color:#ff3d7f;transform:rotate(-9deg);
+  -webkit-text-stroke:6px #fff;paint-order:stroke fill;text-align:center;pointer-events:none}
+.cs-sfx small{display:block;font-size:.62em;margin-top:3px}
+/* manga is printed in black ink: grey the art and lay a dot screen over it */
+.cs-manga .cs-art,.cs-manga .cs-fig svg,.cs-char.cs-manga svg{filter:grayscale(1) contrast(1.12)}
+.cs-manga .cs-art::after{content:"";position:absolute;inset:0;background:radial-gradient(#000 24%,transparent 26%) 0 0/5px 5px;opacity:.13}
+.cs-manga .cs-cap{background:#fff}
+.cs-manga .cs-sfx{color:#111}
+.cs-anime{background:#17162b}
+.cs-anime .cs-ptitle,.cs-anime .cs-no{color:#fff}
+.cs-blank .cs-panel{background:#fff}
+.cs-drawme{font-size:.76rem;color:#55535f;line-height:1.45;padding:0 6px 8px;width:100%;text-align:center}
+.cs-blank .cs-figs{min-height:170px}
+.cs-castgrid{margin-bottom:14px}
+.cs-char{background:#fff;border-radius:0;box-shadow:none;padding:18px;line-height:1.5;font-size:.92rem}
+.cs-char.cs-anime{background:#fff}
+.cs-char svg{display:block;height:170px;margin:0 auto 10px}
+.cs-char .field{margin-bottom:10px}
+.cs-role{color:var(--ink);font-weight:700;font-size:.84rem;margin-bottom:6px}
+@media (max-width:620px){
+  .cs-page{grid-auto-rows:auto;padding:12px 12px 30px}
+  .cs-panel{grid-column:1/-1;min-height:260px}
+  .cs-cut,.cs-pn{grid-template-columns:1fr;gap:4px}
+  .cs-info{grid-template-columns:1fr;gap:1px}
+  .cs-info dd{margin-bottom:7px}
+}
+@media print{
+  .cs-page{box-shadow:none;max-width:none;zoom:.8;min-height:290mm;align-content:stretch;margin:0;padding:0 0 8mm;grid-template-columns:repeat(12,1fr);grid-auto-rows:minmax(40mm,auto);gap:3mm;break-inside:avoid;break-after:page}
+  .cs-page:has(.cs-ptitle){min-height:270mm}
+  .cs-fig svg,.cs-sh-close .cs-fig svg{height:120px}
+  .cs-figs{min-height:100px}
+  .cs-page:last-child{break-after:auto}
+  .cs-panel{grid-column:span var(--w);min-height:0;break-inside:avoid}
+  .cs-art,.cs-fig,.cs-cap,.cs-bub,.cs-sfx,.cs-char,.cs-info,.cs-mark{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .cs-anime{background:none}
+  .cs-anime .cs-ptitle,.cs-anime .cs-no{color:var(--ink)}
+  .cs-read{display:none}
+  .cs-pn,.cs-cut,.cs-char{break-inside:avoid}
+  .cs-pn,.cs-cut{grid-template-columns:38mm 1fr}
+  .cs-edit select,.cs-x,.cs-add,.cs-sedit{display:none}
+}
+
+/* ---------- American comics: flat ink, yellow captions, dots over the colour ---------- */
+.cs-comic .cs-panel{border-width:4px}
+.cs-comic .cs-art::after{content:"";position:absolute;inset:0;background:radial-gradient(var(--m) 24%,transparent 27%) 0 0/7px 7px;opacity:.13}
+.cs-comic .cs-cap{background:var(--y);font-family:"Comic Neue",cursive;font-weight:700}
+.cs-comic .cs-bub{text-transform:uppercase;font-weight:700;font-size:.9rem;border-width:3px}
+.cs-comic .cs-sfx{color:var(--y);-webkit-text-stroke:7px var(--ink);font-size:2.2rem;font-family:"Dela Gothic One",Impact,sans-serif}
+/* ---------- Webtoons: one column; the empty space between panels is the timing ---------- */
+.cs-page.cs-webtoon{max-width:420px;margin-bottom:0;padding:0 0 70px;border-radius:0;gap:70px 0;grid-auto-rows:auto;box-shadow:none;border-inline:2px solid var(--line)}
+.cs-webtoon .cs-panel{border:0;min-height:400px}.cs-webtoon .cs-panel.cs-sh-full,.cs-webtoon .cs-panel.cs-sh-low{min-height:520px}
+.cs-webtoon .cs-panel.cs-sh-medium,.cs-webtoon .cs-panel.cs-sh-over{margin-inline:26px;border:2px solid var(--ink);min-height:330px}
+.cs-webtoon .cs-ptitle{padding:60px 16px 0}.cs-webtoon .cs-no{display:none}
+.cs-webtoon .cs-words{padding:22px 16px;gap:18px}.cs-webtoon .cs-bub{border-width:2px;border-radius:26px;font-size:1.05rem}
+.cs-webtoon .cs-cap{background:none;border:0;background:rgba(255,255,255,.88);font-style:italic;font-size:.95rem}
+.cs-webtoon .cs-fig svg{height:210px}.cs-webtoon .cs-sh-close .cs-fig svg{height:250px}
+@media print{
+  .top,footer,.no-print,#toast{display:none!important}main{padding:0;max-width:none}.print-only{display:flex;justify-content:space-between;border-bottom:2px solid;margin-bottom:4mm;font-weight:700}
+  .cs-page.cs-webtoon{max-width:115mm;margin:0 auto;gap:8mm 0;padding:0 0 6mm;border:0}
+  .cs-webtoon .cs-panel,.cs-webtoon .cs-panel.cs-sh-full,.cs-webtoon .cs-panel.cs-sh-low,.cs-webtoon .cs-panel.cs-sh-medium,.cs-webtoon .cs-panel.cs-sh-over{min-height:62mm;margin-inline:0}
+  .cs-webtoon .cs-ptitle{padding-top:0}
+  .cs-webtoon .cs-fig svg,.cs-webtoon .cs-sh-close .cs-fig svg{height:125px}.cs-webtoon .cs-words{padding:10px 12px;gap:8px}.cs-webtoon .cs-bub{font-size:.9rem}
+}
+/* account page */
+.acct{max-width:560px;margin-top:28px}.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}.tick{display:flex;gap:12px;align-items:flex-start;margin-top:18px;cursor:pointer}.tick input{width:24px;height:24px;flex:none;margin:1px 0 0;accent-color:var(--ink)}.plan p+p{margin-top:12px}.btn:disabled{opacity:.6;cursor:default}
+.lede+.plan,.lede+.cs-note,.cs-note+.plan{margin-top:24px}
+/* ---------- Motion comics ---------- */
+.sample-play{position:absolute;right:10px;bottom:10px;width:44px;height:44px;border-radius:50%;background:var(--y);border:3px solid var(--ink);display:grid;place-items:center}.sample-play svg{width:24px;height:24px;fill:var(--ink)}
+.mo{margin-top:0}.mo-stage{position:relative;max-width:1000px;margin:0 auto}.mo-stage.mo-is-tall{max-width:min(420px,calc(76vh*9/16))}
+.mo-stage canvas{display:block;width:100%;height:auto;cursor:pointer}.mo-stage:fullscreen{max-width:none;background:var(--ink);display:grid;place-items:center}.mo-stage:fullscreen canvas{width:auto;height:auto;max-width:100vw;max-height:100vh;object-fit:contain}
+.mo-big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:92px;height:92px;border-radius:50%;background:var(--y);border:5px solid var(--ink);display:grid;place-items:center;padding:0}.mo-big[hidden]{display:none}.mo-big svg{width:50px;height:50px;fill:var(--ink)}.mo-big:hover{background:#ffe14d}
+.mo-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:1000px;margin:14px auto}.mo-ctl input{flex:1 1 180px;height:44px;accent-color:var(--ink)}#mo-time{font-variant-numeric:tabular-nums;font-weight:700}
+.mo-opts{max-width:1000px;margin-inline:auto}.mo-gap{flex:1}.mo .cs-note,.mo .cs-hint{max-width:1000px;margin-inline:auto}[hidden]{display:none!important}
