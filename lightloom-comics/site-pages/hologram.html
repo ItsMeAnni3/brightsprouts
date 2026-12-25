@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lightloom Hologram &amp; Animation</title>
+<meta name="description" content="Watch stories and ideas play as glowing 3D holograms, read a book aloud page by page, make a hologram dance to a song, or project one with your phone.">
+<meta name="theme-color" content="#05040a">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<link rel="stylesheet" href="css/app.css?v=4">
+<link rel="stylesheet" href="css/site.css?v=4">
+<script src="js/site.js?v=4"></script>
+<script type="module" src="js/main.js?v=4"></script>
+</head>
+<body>
+
+<!-- Icon sprite: one 20 px grid, one 1.5 px round stroke. Used through <use href="#i-name">. -->
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <symbol id="i-play" viewBox="0 0 20 20"><path d="M7 4.6v10.8l8.6-5.4z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 20 20"><path d="M7 4.5v11M13 4.5v11"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 20 20"><rect x="5.5" y="5.5" width="9" height="9" rx="1"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 20 20"><path d="M4.2 10.4a5.9 5.9 0 1 0 1.6-4.4"/><path d="M4.2 3.2v3.6h3.6"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 20 20"><path d="M4 9.2V8a3 3 0 0 1 3-3h8.5"/><path d="M13.2 2.6 15.6 5l-2.4 2.4"/><path d="M16 10.8V12a3 3 0 0 1-3 3H4.5"/><path d="M6.8 17.4 4.4 15l2.4-2.4"/></symbol>
+  <symbol id="i-captions" viewBox="0 0 20 20"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M6 9.2h2.6M11 9.2h3M6 12.2h5.4"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 20 20"><path d="M3.5 8v4H6l3.5 3V5L6 8z"/><path d="M12.6 7.6a3.4 3.4 0 0 1 0 4.8"/><path d="M14.9 5.4a6.5 6.5 0 0 1 0 9.2"/></symbol>
+  <symbol id="i-sound-off" viewBox="0 0 20 20"><path d="M3.5 8v4H6l3.5 3V5L6 8z"/><path d="m13 8 4 4M17 8l-4 4"/></symbol>
+  <symbol id="i-library" viewBox="0 0 20 20"><path d="M4.5 3.5v13M8 3.5v13M11.2 5l4.2 11.2M3 16.5h14"/></symbol>
+  <symbol id="i-float" viewBox="0 0 20 20"><rect x="7" y="3" width="10" height="8" rx="1.5"/><path d="M4 7.5v7A1.5 1.5 0 0 0 5.5 16H13"/></symbol>
+  <symbol id="i-window" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M3 7.6h14"/></symbol>
+  <symbol id="i-fullscreen" viewBox="0 0 20 20"><path d="M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4"/></symbol>
+  <symbol id="i-fullscreen-exit" viewBox="0 0 20 20"><path d="M7.5 3.5v4h-4M12.5 3.5v4h4M16.5 12.5h-4v4M3.5 12.5h4v4"/></symbol>
+  <symbol id="i-attach" viewBox="0 0 20 20"><path d="m14.6 9.4-5.2 5.2a3 3 0 0 1-4.2-4.2l6.1-6.1a2 2 0 0 1 2.8 2.8l-6 6a1 1 0 0 1-1.4-1.4l5.1-5.1"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 20 20"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5"/></symbol>
+  <symbol id="i-options" viewBox="0 0 20 20"><path d="M3 6h7.5M15.5 6H17M3 14h1.5M9.5 14H17"/><circle cx="13" cy="6" r="2.2"/><circle cx="7" cy="14" r="2.2"/></symbol>
+  <symbol id="i-wide" viewBox="0 0 20 20"><rect x="2.5" y="7" width="15" height="9" rx="1.5"/><path d="M7 4.2A6 6 0 0 1 13 4.2M13.2 1.8v2.6h-2.6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 20 20"><path d="M5.5 12.2 10 7.8l4.5 4.4"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 20 20"><path d="M12.2 5.5 7.8 10l4.4 4.5"/></symbol>
+  <symbol id="i-next" viewBox="0 0 20 20"><path d="M7.8 5.5 12.2 10l-4.4 4.5"/></symbol>
+  <symbol id="i-rename" viewBox="0 0 20 20"><path d="m3.5 16.5 1-3.6L13 4.4l2.6 2.6L7.1 15.5z"/><path d="m11.4 6 2.6 2.6"/></symbol>
+  <symbol id="i-delete" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M5.6 6l.7 10.5h7.4L14.4 6M8.6 9v4.6M11.4 9v4.6"/></symbol>
+  <symbol id="i-export" viewBox="0 0 20 20"><path d="M10 12.5v-9M6.6 6.9 10 3.5l3.4 3.4M4 12v4.5h12V12"/></symbol>
+  <symbol id="i-film" viewBox="0 0 20 20"><rect x="2.5" y="5" width="10.5" height="10" rx="1.5"/><path d="m13 9 4.5-2.6v7.2L13 11"/></symbol>
+  <symbol id="i-import" viewBox="0 0 20 20"><path d="M10 3.5v9M6.6 9.1 10 12.5l3.4-3.4M4 12v4.5h12V12"/></symbol>
+  <symbol id="i-note" viewBox="0 0 20 20"><path d="M8 14.5V4.8l7-1.6v9.6"/><ellipse cx="6" cy="14.6" rx="2.1" ry="1.7"/><ellipse cx="13" cy="12.9" rx="2.1" ry="1.7"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="1.5"/><circle cx="7.2" cy="8.2" r="1.5"/><path d="m3 14.2 4.2-3.8 3 2.6 2.4-2 4.6 3.8"/></symbol>
+  <symbol id="i-book" viewBox="0 0 20 20"><path d="M10 5.6C8.5 4.4 6.5 4 3.5 4v11c3 0 5 .4 6.5 1.6 1.5-1.2 3.5-1.6 6.5-1.6V4c-3 0-5 .4-6.5 1.6zM10 5.6v11"/></symbol>
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 20 20"><path d="M10 3.5 17.2 16H2.8zM10 8.5v3.5M10 14.2v.1"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 20 20"><path d="M7.5 5h.01M12.5 5h.01M7.5 10h.01M12.5 10h.01M7.5 15h.01M12.5 15h.01" stroke-width="2.2"/></symbol>
+  <symbol id="i-ghost" viewBox="0 0 20 20"><path d="m6 3.5 8.6 4.7-3.7 1.1-1.2 3.7z"/><path d="M3 16.5h14" stroke-dasharray="1.5 3"/></symbol>
+  <symbol id="i-view" viewBox="0 0 20 20"><path d="M10 2.8 16.4 6.4v7.2L10 17.2 3.6 13.6V6.4z"/><path d="M3.6 6.4 10 10l6.4-3.6M10 10v7.2"/></symbol>
+  <symbol id="i-projector" viewBox="0 0 20 20"><path d="M3 4.5h14l-5 9H8z"/><path d="M6 16.5h8"/></symbol>
+  <symbol id="i-airplay" viewBox="0 0 20 20"><path d="M5.5 14H4a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4 3h12a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 16 14h-1.5"/><path d="M10 11.5 14 17H6z"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 20 20"><path d="M10 3v14" stroke-dasharray="1.6 2.2"/><path d="M7.5 6 3.5 10l4 4zM12.5 6l4 4-4 4z"/></symbol>
+  <symbol id="i-turn" viewBox="0 0 20 20"><path d="M15.6 10.4A5.6 5.6 0 1 1 10 4.8h2"/><path d="m10.4 2.4 2.4 2.4-2.4 2.4"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 20 20"><path d="M15.8 9.6a5.9 5.9 0 1 1-1.6-4.4"/><path d="M15.8 3.2v3.6h-3.6"/></symbol>
+</svg>
+
+<div id="app" class="app">
+
+  <!-- The stage is the page: canvas full-bleed, everything else floats over it. -->
+  <main id="stage" class="stage" aria-label="Stage">
+    <div class="stage__backdrop" aria-hidden="true"></div>
+    <!-- The photo a story was made from, behind the hologram (js/ui.js draws its two copies in here). -->
+    <div id="stage-photo" class="stage__photo" aria-hidden="true" hidden><div id="stage-photo-veil" class="stage__photo-veil"></div></div>
+    <div id="stage-plate" class="stage__plate" aria-hidden="true"></div>
+    <canvas id="stage-canvas" class="stage__canvas" role="img" aria-label="Hologram &amp; Animation" aria-describedby="show-title">Hologram &amp; Animation needs a browser that can draw on a canvas.</canvas>
+    <!-- The Lifelike picture's light sky: a shade under the bar's words, in front of the canvas (css/app.css). -->
+    <div class="stage__shade" aria-hidden="true"></div>
+    <div id="labels" class="labels" aria-hidden="true"></div>
+    <div id="stage-message" class="stage-message" role="alert" hidden>
+      <p class="eng stage-message__kicker" id="stage-message-kicker">No picture</p>
+      <p class="stage-message__title" id="stage-message-title"></p>
+      <p class="stage-message__text" id="stage-message-text"></p>
+    </div>
+  </main>
+
+  <claude-header id="topbar" class="topbar">
+    <div class="topbar__row">
+      <a class="wordmark" href="../" title="Light Loom home"><span class="vh">Light Loom home</span><span aria-hidden="true">L</span><span class="wordmark__rest" aria-hidden="true">ightloom</span></a>
+      <span class="topbar__rule" aria-hidden="true"></span>
+      <h1 id="show-title" class="show-title"></h1>
+      <span class="topbar__spacer"></span>
+      <button type="button" id="btn-library" class="tool" aria-haspopup="dialog" aria-expanded="false" aria-controls="library" aria-keyshortcuts="L">
+        <svg class="ic"><use href="#i-library"/></svg><span class="tool__label">Library</span>
+      </button>
+      <button type="button" id="btn-float" class="tool" aria-label="Float over desktop">
+        <svg class="ic"><use href="#i-float"/></svg><span class="tool__label" aria-hidden="true">Float over desktop</span>
+      </button>
+      <button type="button" id="btn-projector" class="tool tool--projector" aria-describedby="projector-desc">
+        <svg class="ic"><use href="#i-projector"/></svg><span class="tool__label">Projector</span>
+      </button>
+      <span id="sound-slot" class="sound-slot" hidden></span>
+      <button type="button" id="btn-wide" class="tool tool--icon" aria-label="Wide screen" title="Wide screen" hidden>
+        <svg class="ic"><use href="#i-wide"/></svg>
+      </button>
+      <button type="button" id="btn-fullscreen" class="tool tool--icon" aria-label="Fullscreen" aria-pressed="false" aria-keyshortcuts="F">
+        <svg class="ic ic--enter"><use href="#i-fullscreen"/></svg><svg class="ic ic--exit"><use href="#i-fullscreen-exit"/></svg>
+      </button>
+    </div>
+  </claude-header>
+
+  <div class="stage-head">
+    <p id="show-title-mirror" class="show-title-mirror" aria-hidden="true"></p>
+    <div id="scene-card" class="scene-card" hidden>
+      <p class="scene-card__count"><span class="eng">Scene</span> <span id="scene-index" class="mono">00</span><span class="mono" aria-hidden="true">/</span><span class="vh"> of </span><span id="scene-count" class="mono">00</span><span id="scene-label" class="mono scene-card__label"></span></p>
+      <p id="scene-title" class="scene-card__title"></p>
+    </div>
+  </div>
+
+  <!-- The wide view (js/wide.js): the show on its side over the whole screen; the cross goes back to vertical. -->
+  <div id="wide-bar" class="wide-bar" role="group" aria-label="Wide screen" hidden>
+    <button type="button" id="wide-play" class="wide-bar__key" aria-label="Pause"><svg class="ic ic--play" aria-hidden="true"><use href="#i-play"/></svg><svg class="ic ic--pause" aria-hidden="true"><use href="#i-pause"/></svg></button>
+    <button type="button" id="wide-save" class="wide-bar__key wide-bar__save" hidden>Save wide video</button>
+    <button type="button" id="wide-close" class="wide-bar__key wide-bar__close" aria-label="Back to vertical" title="Back to vertical"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+
+  <div id="captions" class="captions" aria-hidden="true"><p class="captions__text"><span id="caption-text" dir="auto"></span></p></div>
+  <div id="caption-live" class="vh" aria-live="polite"></div>
+
+  <!-- Before the first press the opening plays in silence: one large press to hear it with the narrator. -->
+  <button type="button" id="btn-hear" class="hear" hidden><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg><span>Play with sound</span></button>
+
+  <!-- Why the narrator cannot be heard right now, and what to do: near the captions, once per cause. -->
+  <div id="narr-notice" class="narr-notice" hidden>
+    <span class="narr-notice__arrow" aria-hidden="true"></span>
+    <svg class="ic narr-notice__icon" aria-hidden="true"><use href="#i-sound-off"/></svg>
+    <p id="narr-notice-text" class="narr-notice__text"></p>
+    <button type="button" id="btn-narr-notice" class="tool tool--amber narr-notice__act" hidden></button>
+    <button type="button" id="btn-narr-notice-close" class="ib narr-notice__close" aria-label="Dismiss"><svg class="ic"><use href="#i-close"/></svg></button>
+  </div>
+  <div id="narr-live" class="vh" role="status" aria-live="polite"></div>
+
+  <div id="toasts" class="toasts" role="region" aria-label="Notices">
+    <!-- A desktop notice that waits for the person: a lapsed permission, "quit and reopen", and so on. -->
+    <div id="desk-notice" class="desk-notice" hidden>
+      <svg class="ic desk-notice__icon" aria-hidden="true"><use href="#i-alert"/></svg>
+      <p id="desk-notice-text" class="desk-notice__text" role="status"></p>
+      <button type="button" id="btn-permissions" class="tool tool--amber" hidden>Permissions</button>
+      <button type="button" id="btn-desk-notice-close" class="ib" aria-label="Dismiss"><svg class="ic"><use href="#i-close"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Pyramid and Single sheet views hide every control; this is the way back (Esc does the same).
+       In the Phone projector it is the projector's bar: Leave, Play or Pause, Setup; it fades. -->
+  <div id="view-exit" class="view-exit" hidden>
+    <button type="button" id="btn-view-exit" class="view-exit__btn" aria-keyshortcuts="Escape"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg><span id="view-exit-label">Leave pyramid view</span><kbd aria-hidden="true">Esc</kbd></button>
+    <button type="button" id="btn-proj-play" class="view-exit__btn view-exit__proj" aria-keyshortcuts="Space" hidden><svg class="ic ic--play" aria-hidden="true"><use href="#i-play"/></svg><svg class="ic ic--pause" aria-hidden="true"><use href="#i-pause"/></svg><span id="proj-play-label">Pause</span></button>
+    <!-- reading a book: turn pages from the projector's bar (they fade with it) -->
+    <button type="button" id="btn-proj-prev" class="view-exit__btn view-exit__proj view-exit__page" aria-label="Previous page" hidden><svg class="ic" aria-hidden="true"><use href="#i-prev"/></svg><span aria-hidden="true">Page</span></button>
+    <button type="button" id="btn-proj-next" class="view-exit__btn view-exit__proj view-exit__page" aria-label="Next page" hidden><span aria-hidden="true">Page</span><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></button>
+    <button type="button" id="btn-proj-setup" class="view-exit__btn view-exit__proj" aria-haspopup="dialog" aria-expanded="false" aria-controls="proj-setup" hidden><svg class="ic" aria-hidden="true"><use href="#i-options"/></svg><span>Setup</span></button>
+    <button type="button" id="btn-view-opts" class="view-exit__btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-view"><svg class="ic" aria-hidden="true"><use href="#i-view"/></svg><span>View options</span></button>
+    <button type="button" id="btn-view-speech-stop" class="view-exit__btn" hidden><svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg><span>Stop reading</span></button>
+    <p id="view-status" class="view-exit__status" role="status" hidden><span id="view-status-text"></span></p>
+    <button type="button" id="btn-view-gen-stop" class="view-exit__btn" hidden><svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg><span>Stop writing</span></button>
+    <!-- AirPlay to a TV: why the device's voice reads instead of ElevenLabs (its toast waits until Leave) -->
+    <div id="tv-say" class="view-exit__say" role="status" hidden><p id="tv-say-text" class="view-exit__say-text"></p><button type="button" id="btn-tv-say" class="view-exit__btn view-exit__say-act" hidden>Try again</button></div>
+  </div>
+  <!-- AirPlay to a TV reads the page's safe area (rounded corners, notch, home bar) from this. -->
+  <div id="tv-safe" class="tv-safe" aria-hidden="true"></div>
+  <p id="projector-desc" class="vh">Full screen, playing and read aloud, for a clear pyramid or sheet on a phone lying flat.</p>
+
+  <!-- Projector setup (Phone projector, or AirPlay to a TV): over the running picture, dismissible;
+       opens by itself the first time. js/ui.js shows the parts of one (.proj-phone or .proj-tv). -->
+  <section id="proj-setup" class="proj-setup" role="dialog" aria-labelledby="proj-setup-title" hidden>
+    <div class="proj-setup__head">
+      <h2 id="proj-setup-title" class="eng proj-setup__title">Phone projector</h2>
+      <button type="button" id="btn-proj-setup-close" class="ib" aria-label="Close setup"><svg class="ic"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="proj-kinds proj-phone" role="radiogroup" aria-label="What you project with">
+      <label class="proj-kind"><input type="radio" name="proj-kind" id="proj-kind-pyramid" value="pyramid" checked><span class="radio__mark" aria-hidden="true"></span>
+        <span class="proj-kind__text"><span class="proj-kind__name">Pyramid</span><span class="proj-kind__help">Seen from all four sides. Smaller picture.</span></span></label>
+      <label class="proj-kind"><input type="radio" name="proj-kind" id="proj-kind-sheet" value="sheet"><span class="radio__mark" aria-hidden="true"></span>
+        <span class="proj-kind__text"><span class="proj-kind__name">Single sheet</span><span class="proj-kind__help">Seen from one side. Picture as large as the screen.</span></span></label>
+    </div>
+    <div class="proj-setup__body proj-phone" id="proj-body-pyramid">
+      <button type="button" id="btn-proj-trace" class="tool tool--outline proj-wide"><svg class="ic" aria-hidden="true"><use href="#i-projector"/></svg>Trace the template</button>
+      <div class="proj-fit" id="proj-pyr-sliders">
+        <div class="pop__row">
+          <label class="eng pop__key" for="pj-gap">Center gap</label>
+          <span class="slider slider--wide"><input type="range" id="pj-gap" min="0" max="0.5" step="0.01" value="0.12"></span>
+          <span id="pj-gap-value" class="mono pop__val">12</span>
+        </div>
+        <div class="pop__row">
+          <label class="eng pop__key" for="pj-size">Size</label>
+          <span class="slider slider--wide"><input type="range" id="pj-size" min="0.5" max="1" step="0.01" value="1"></span>
+          <span id="pj-size-value" class="mono pop__val">100</span>
+        </div>
+      </div>
+      <div class="proj-traced" id="proj-traced" hidden>
+        <p class="proj-note" id="proj-traced-text">The pictures match the pyramid you traced.</p>
+        <button type="button" id="btn-proj-reset" class="tool tool--quiet">Reset size</button>
+      </div>
+      <ol class="proj-steps">
+        <li>Trace the template four times on clear plastic.</li>
+        <li>Cut out the four pieces.</li>
+        <li>Tape them together along their slanted edges.</li>
+        <li>Stand the pyramid on the center of the screen, small end down.</li>
+        <li>Turn the brightness up and dim the room.</li>
+      </ol>
+    </div>
+    <div class="proj-setup__body proj-phone" id="proj-body-sheet" hidden>
+      <ol class="proj-steps">
+        <li id="pj-sheet-step1">Lay the phone flat, screen up, and sit at its left long side (left as you see this page now).</li>
+        <li id="pj-sheet-step2">Rest a clear sheet’s lower edge along the far long side and tilt its top toward you to 45°, like a half-open laptop lid; prop it with a book or tape it.</li>
+        <li id="pj-sheet-step3">Use a stiff clear sheet (a clear folder or report cover) at least as wide as that side and about 1.5 × the phone’s width tall.</li>
+        <li>Turn the brightness up, dim the room and look straight across the phone into the sheet.</li>
+      </ol>
+      <div class="proj-turns">
+        <span class="proj-turn"><button type="button" id="btn-proj-flip" class="tool tool--outline" aria-describedby="proj-flip-help"><svg class="ic" aria-hidden="true"><use href="#i-flip"/></svg>Flip</button>
+          <span class="proj-turns__help" id="proj-flip-help">Sit at the opposite side</span></span>
+        <span class="proj-turn"><button type="button" id="btn-proj-turn" class="tool tool--outline" aria-describedby="proj-turn-help"><svg class="ic" aria-hidden="true"><use href="#i-turn"/></svg>Turn</button>
+          <span class="proj-turns__help" id="proj-turn-help">Sit at the next side</span></span>
+      </div>
+      <div class="pop__row">
+        <label class="eng pop__key" for="pj-sheet-size">Size</label>
+        <span class="slider slider--wide"><input type="range" id="pj-sheet-size" min="0.5" max="1" step="0.01" value="1" aria-describedby="pj-sheet-size-help"></span>
+        <span id="pj-sheet-size-value" class="mono pop__val">100</span>
+      </div>
+      <p class="proj-note" id="pj-sheet-size-help">Make the picture smaller if your sheet does not cover it.</p>
+    </div>
+    <!-- AirPlay to a TV: the iPhone's own Screen Mirroring shows the page on the TV (a page cannot start it). -->
+    <div class="proj-setup__body proj-tv" id="proj-body-tv">
+      <!-- (why the device's voice reads instead of ElevenLabs, as in the bar: first in view) -->
+      <div class="tv-say" id="tv-say-card" hidden><p class="proj-note proj-note--warn" id="tv-say-card-text"></p><button type="button" id="btn-tv-say-card" class="tool tool--outline" hidden>Try again</button></div>
+      <div class="tv-col">
+        <p class="proj-note proj-where" id="tv-computer" hidden>On a computer, show this window on the TV or projector.</p>
+        <p class="proj-note" id="tv-where" hidden>On an iPhone:</p>
+        <ol class="proj-steps" id="tv-steps">
+          <li>Open Control Center: swipe down from the top right corner. With a Home button, swipe up from the bottom edge.</li>
+          <li>Tap Screen Mirroring (two overlapping rectangles), then pick your TV, Apple TV or projector.</li>
+          <li>Turn the phone sideways for a bigger picture on the TV.</li>
+        </ol>
+        <p class="proj-note" id="tv-turn">If the picture does not turn, turn off Portrait Orientation Lock in Control Center. If it still does not turn, open this page in Safari.</p>
+      </div>
+      <div class="tv-col">
+        <!-- (js/ui.js moves the keep-awake advice, #proj-wake, here while the TV is on: first in view) -->
+        <p class="proj-note" id="tv-sound">The sound plays on the TV. <span id="tv-awake">The screen stays awake while this plays.</span></p>
+        <p class="proj-note" id="tv-stop">To stop, tap Leave, then open Control Center, tap Screen Mirroring and tap Stop Mirroring.</p>
+        <div class="proj-opts" role="group" aria-label="On the TV">
+          <button type="button" id="sw-tv-captions" class="proj-opt" role="switch" aria-checked="true" aria-describedby="tv-cap-forced"><span class="proj-opt__name">Captions on the TV</span><span class="switch" aria-hidden="true"><span class="switch__lamp"></span></span></button>
+          <p class="proj-note" id="tv-cap-forced" hidden>They stay on while there is no sound, so the story is never lost.</p>
+          <button type="button" id="sw-tv-flip" class="proj-opt" role="switch" aria-checked="false" aria-describedby="tv-flip-help"><span class="proj-opt__name">Flip the picture left to right</span><span class="switch" aria-hidden="true"><span class="switch__lamp"></span></span></button>
+          <p class="vh" id="tv-flip-help">For a projector that shines from behind the screen.</p>
+          <button type="button" id="sw-tv-loop" class="proj-opt" role="switch" aria-checked="true"><span class="proj-opt__name">Loop</span><span class="switch" aria-hidden="true"><span class="switch__lamp"></span></span></button>
+        </div>
+      </div>
+    </div>
+    <div class="proj-setup__foot">
+      <div class="proj-narr" id="proj-narr" hidden>
+        <p class="proj-note">The narrator is off.</p>
+        <button type="button" id="btn-proj-narr" class="tool tool--outline">Read aloud</button>
+      </div>
+      <p class="proj-note proj-note--warn" id="proj-wake" hidden></p>
+      <p class="proj-note proj-phone">The phone only lights the picture: the pyramid or the sheet is what makes it float.</p>
+      <button type="button" id="btn-proj-to-tv" class="tool tool--quiet proj-phone proj-to-tv"><svg class="ic" aria-hidden="true"><use href="#i-airplay"/></svg>AirPlay to a TV instead</button>
+    </div>
+    <div class="proj-setup__done"><button type="button" id="btn-proj-setup-done" class="tool tool--amber proj-done">Done</button></div>
+  </section>
+
+  <!-- The cut-out template: one face of the pyramid, drawn at exactly the size the pictures use. -->
+  <section id="proj-template" class="proj-template" role="dialog" aria-labelledby="proj-template-title" aria-describedby="proj-template-text" hidden>
+    <svg id="proj-template-svg" class="proj-template__svg" aria-hidden="true" focusable="false"><polygon id="proj-trapezoid" class="proj-template__shape" points=""/></svg>
+    <div class="proj-template__words" id="proj-template-words">
+      <h2 id="proj-template-title" class="eng proj-template__title">Template</h2>
+      <p id="proj-template-text" class="proj-template__text">Lay clear plastic on the screen and trace this shape four times.</p>
+      <p id="proj-template-note" class="proj-template__note">When you press Done, the pyramid pictures keep this size, to match your pyramid.</p>
+    </div>
+    <button type="button" id="btn-proj-template-close" class="ib proj-template__close" aria-label="Close the template without keeping its size"><svg class="ic"><use href="#i-close"/></svg></button>
+    <button type="button" id="btn-proj-template-done" class="tool tool--amber proj-template__done">Done</button>
+  </section>
+
+  <!-- The console: one instrument faceplate. Its top edge is the T-axis ruler. -->
+  <section id="console" class="console" aria-label="Console">
+
+    <div class="ovl-head" id="overlay-head">
+      <p id="overlay-title" class="ovl-head__title"></p>
+      <button type="button" id="btn-ovl-library" class="ib" aria-label="Library"><svg class="ic"><use href="#i-library"/></svg></button>
+      <button type="button" id="btn-clickthrough" class="ib ib--toggle" aria-pressed="false" aria-label="Click-through"><svg class="ic"><use href="#i-ghost"/></svg></button>
+      <button type="button" id="btn-window" class="tool" aria-label="Back to window"><svg class="ic"><use href="#i-window"/></svg><span class="tool__label" aria-hidden="true">Back to window</span></button>
+    </div>
+
+    <div id="timeline" class="ruler" role="slider" tabindex="0" aria-label="Timeline" aria-orientation="horizontal"
+         aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0:00 of 0:00" aria-describedby="timeline-tip">
+      <div class="ruler__track" id="ruler-track">
+        <canvas id="ruler-base" class="ruler__ticks" aria-hidden="true"></canvas>
+        <div id="ruler-lit-clip" class="ruler__lit"><canvas id="ruler-lit" class="ruler__ticks" aria-hidden="true"></canvas></div>
+        <div id="ruler-pending" class="ruler__pending" hidden></div>
+        <div id="ruler-arrive" class="ruler__arrive"></div>
+        <div id="ruler-hover" class="ruler__hover"></div>
+        <div id="ruler-head" class="ruler__head"></div>
+        <div id="timeline-tip" class="ruler__tip" role="tooltip">
+          <span id="tip-num" class="ruler__tip-num mono"></span>
+          <span id="tip-title" class="ruler__tip-title"></span>
+          <span id="tip-time" class="ruler__tip-time mono"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="transport" role="group" aria-label="Transport">
+      <span id="drag-handle" class="grip" aria-hidden="true"><svg class="ic"><use href="#i-grip"/></svg></span>
+      <button type="button" id="btn-play" class="ib ib--play" aria-label="Play" aria-keyshortcuts="Space">
+        <svg class="ic ic--play"><use href="#i-play"/></svg><svg class="ic ic--pause"><use href="#i-pause"/></svg>
+      </button>
+      <button type="button" id="btn-restart" class="ib" aria-label="Restart"><svg class="ic"><use href="#i-restart"/></svg></button>
+      <button type="button" id="btn-loop" class="ib ib--toggle" aria-pressed="false" aria-label="Loop"><svg class="ic"><use href="#i-loop"/></svg></button>
+      <p id="readout-time" class="readout readout--t">
+        <span class="eng" aria-hidden="true">T</span><span class="vh">Time </span>
+        <span class="readout__v readout__v--now"><span id="t-now" class="fig">00:00.0</span></span><span class="readout__total"><span class="readout__sep" aria-hidden="true">/</span><span class="vh"> of </span><span class="readout__v"><span id="t-total" class="fig">00:00.0</span></span></span><span id="t-more" class="readout__more" aria-hidden="true"></span>
+      </p>
+      <span class="transport__break" aria-hidden="true"></span>
+      <span class="vr" aria-hidden="true"></span>
+      <div class="seg seg--rate" role="radiogroup" aria-label="Playback rate" id="rate-group">
+        <label class="seg__opt"><input type="radio" name="rate" id="rate-rev" value="-1"><span><span aria-hidden="true">&minus;1&times;</span><span class="vh">Backward</span></span></label>
+        <label class="seg__opt"><input type="radio" name="rate" id="rate-half" value="0.5"><span><span aria-hidden="true">0.5&times;</span><span class="vh">Half speed</span></span></label>
+        <label class="seg__opt"><input type="radio" name="rate" id="rate-one" value="1" checked><span><span aria-hidden="true">1&times;</span><span class="vh">Normal speed</span></span></label>
+        <label class="seg__opt"><input type="radio" name="rate" id="rate-two" value="2"><span><span aria-hidden="true">2&times;</span><span class="vh">Double speed</span></span></label>
+      </div>
+      <span class="vr" aria-hidden="true"></span>
+      <label class="slider slider--echo" for="echo">
+        <span class="eng">Echo</span>
+        <input type="range" id="echo" min="0" max="1" step="0.05" value="0.3" aria-label="Echo: time trails">
+      </label>
+      <span class="vr" aria-hidden="true"></span>
+      <span class="transport__push" aria-hidden="true"></span>
+      <button type="button" id="btn-view" class="tool tool--view" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-view" aria-keyshortcuts="V" aria-label="View: Stage">
+        <svg class="ic"><use href="#i-view"/></svg><span id="view-label" class="tool__label" aria-hidden="true">Stage</span>
+      </button>
+      <button type="button" id="btn-captions" class="ib ib--toggle" aria-pressed="true" aria-label="Captions"><svg class="ic"><use href="#i-captions"/></svg></button>
+      <button type="button" id="btn-sound" class="ib ib--label" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-sound" aria-label="Sound">
+        <svg class="ic ic--on"><use href="#i-sound"/></svg><svg class="ic ic--off"><use href="#i-sound-off"/></svg><span id="sound-label" class="ib__label" aria-hidden="true">Sound</span>
+      </button>
+      <button type="button" id="btn-speech-stop" class="tool tool--speech" aria-label="Stop reading aloud" hidden>
+        <span class="tool__lamp" aria-hidden="true"></span><svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg><span class="tool__label" aria-hidden="true">Stop reading</span>
+      </button>
+      <span class="transport__spacer" aria-hidden="true"></span>
+      <p id="readout-xyz" class="readout readout--xyz" aria-hidden="true">
+        <span class="eng">X</span><span class="readout__v"><span id="xyz-x" class="fig">+00.0</span></span>
+        <span class="eng">Y</span><span class="readout__v"><span id="xyz-y" class="fig">+00.0</span></span>
+        <span class="eng">Z</span><span class="readout__v"><span id="xyz-z" class="fig">+00.0</span></span>
+        <span class="readout__dot">&middot;</span>
+        <span class="eng">T</span><span class="readout__v"><span id="xyz-t" class="fig">000.0</span></span>
+      </p>
+    </div>
+
+    <div id="aux" class="aux">
+      <div id="examples" class="chips" role="group" aria-label="Examples to try">
+        <span class="eng chips__lead" aria-hidden="true">Try</span>
+        <button type="button" class="chip" id="chip-idea" data-mode="idea"><span class="eng">Idea</span><span class="chip__text">How a black hole bends light</span></button>
+        <button type="button" class="chip" id="chip-story" data-mode="story"><span class="eng">Story</span><span class="chip__text">A fox who collects falling stars</span></button>
+        <button type="button" class="chip" id="chip-book" data-mode="book"><span class="eng">Book</span><span class="chip__text">Alice follows the White Rabbit down the hole</span></button>
+      </div>
+      <p id="now" class="now" hidden>
+        <span class="eng">Scene</span>
+        <span class="mono now__count"><span id="now-index">00</span><span aria-hidden="true">/</span><span class="vh"> of </span><span id="now-count">00</span></span>
+        <span id="now-label" class="mono now__label"></span><span id="now-title" class="now__title"></span>
+      </p>
+      <p id="heard" class="heard" aria-hidden="true" hidden><svg class="ic"><use href="#i-mic"/></svg><span id="dictation-partial" class="heard__text"></span></p>
+      <p id="status" class="status" role="status" aria-live="polite">
+        <span class="status__dot" aria-hidden="true"></span><span id="status-text" class="status__text"></span>
+      </p>
+      <p id="aux-note" class="aux__note" hidden>Lightloom draws a quick sketch of the things and places it finds in your words.</p>
+      <p id="aux-hint" class="aux__hint" aria-hidden="true"><kbd>Enter</kbd> <span id="aux-hint-verb">to animate</span> <span class="aux__hint-sep">&middot;</span> <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line</p>
+    </div>
+
+    <!-- Reading a whole book (book-reading spec §1.3): in place of the prompt row and the ruler. -->
+    <div id="reading-bar" class="reading" role="group" aria-label="Reading" hidden>
+      <button type="button" id="btn-read-prev" class="ib" aria-label="Previous page" aria-keyshortcuts="PageUp"><svg class="ic"><use href="#i-prev"/></svg></button>
+      <p id="read-label" class="reading__label mono"></p>
+      <button type="button" id="btn-read-next" class="ib" aria-label="Next page" aria-keyshortcuts="PageDown"><svg class="ic"><use href="#i-next"/></svg></button>
+      <button type="button" id="btn-read-chapters" class="tool tool--outline reading__chapter" aria-label="Chapters" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-chapters"><span id="read-chapter" class="reading__chapter-text"></span><svg class="ic ic--chev" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+      <button type="button" id="btn-read-again" class="tool tool--amber" hidden>Read again from the start</button>
+      <button type="button" id="btn-read-choose" class="tool tool--outline" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-chapters" hidden>Choose a chapter</button>
+      <span class="reading__push" aria-hidden="true"></span>
+      <button type="button" id="btn-read-close" class="tool tool--quiet reading__close">Close book</button>
+    </div>
+
+    <div id="prompt-row" class="prompt" role="group" aria-label="Ask for a hologram">
+      <div class="seg seg--mode" role="radiogroup" aria-label="What to make" id="mode-group">
+        <label class="seg__opt"><input type="radio" name="mode" id="mode-idea" value="idea" checked><span class="eng">Idea</span></label>
+        <label class="seg__opt"><input type="radio" name="mode" id="mode-story" value="story"><span class="eng">Story</span></label>
+        <label class="seg__opt"><input type="radio" name="mode" id="mode-book" value="book"><span class="eng">Book</span></label>
+      </div>
+      <div class="flip" role="radiogroup" aria-label="New hologram or revise this one" id="revise-group" hidden>
+        <label class="flip__opt"><input type="radio" name="revise" id="revise-new" value="new" aria-label="New hologram" checked><span class="eng" aria-hidden="true">New</span></label>
+        <span id="revise-slot" class="flip__slot" aria-hidden="true"><span class="flip__lamp"></span></span>
+        <label class="flip__opt"><input type="radio" name="revise" id="revise-this" value="revise" aria-label="Revise this one"><span class="eng" aria-hidden="true">Revise</span></label>
+      </div>
+      <div id="prompt-field" class="field">
+        <button type="button" id="book-token" class="token" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-book" hidden>
+          <svg class="ic"><use href="#i-book"/></svg><span id="book-token-text" class="token__text"></span><span id="book-token-count" class="token__count"></span><svg class="ic ic--chev"><use href="#i-chevron"/></svg>
+        </button>
+        <button type="button" id="song-token" class="token token--song" hidden>
+          <svg class="ic"><use href="#i-note"/></svg><span id="song-token-text" class="token__text"></span><span id="song-token-count" class="token__count"></span><svg class="ic ic--x" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+        <button type="button" id="photo-token" class="token token--photo" hidden>
+          <canvas id="photo-token-thumb" class="token__thumb" width="56" height="56" aria-hidden="true"></canvas><span id="photo-token-text" class="token__text">Photo</span><svg class="ic ic--x" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+        <textarea id="prompt" class="field__input" rows="1" spellcheck="true" autocomplete="off" enterkeyhint="send"
+                  aria-label="Ask for a hologram" aria-keyshortcuts="/"
+                  placeholder="Ask for anything: an idea, a story, a page from a book"></textarea>
+        <button type="button" id="btn-photo" class="ib" aria-label="Add a photo or a video to make a story from" title="Add a photo or a video: Lightloom makes a story from it"><svg class="ic"><use href="#i-photo"/></svg></button>
+        <button type="button" id="btn-attach" class="ib" aria-label="Attach a book file (.txt, .md, .html, .epub or .pdf) or a song (.mp3, .m4a or .wav)" title="Attach a book file (.txt, .md, .html, .epub or .pdf) or a song to dance to (.mp3, .m4a or .wav)"><svg class="ic"><use href="#i-attach"/></svg></button>
+        <button type="button" id="btn-mic" class="ib ib--toggle" aria-pressed="false" aria-label="Dictate" hidden><svg class="ic"><use href="#i-mic"/></svg></button>
+        <input type="file" id="book-file" class="vh" tabindex="-1" aria-hidden="true" accept=".txt,.md,.markdown,.html,.htm,.epub,.pdf,.mp3,.m4a,.aac,.wav,text/plain,text/markdown,text/html,application/epub+zip,application/pdf,audio/*">
+        <input type="file" id="photo-file" class="vh" tabindex="-1" aria-hidden="true" accept="image/*,video/*">
+      </div>
+      <button type="button" id="btn-options" class="ib ib--lg" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-options" aria-label="Options"><svg class="ic"><use href="#i-options"/></svg></button>
+      <button type="button" id="btn-animate" class="primary">
+        <svg class="ic primary__stop" aria-hidden="true"><use href="#i-stop"/></svg><span id="animate-label">Animate</span>
+      </button>
+    </div>
+
+    <!-- Popovers live inside the console so that hover and focus stay "inside" in overlay mode. -->
+    <div id="pop-sound" class="pop" role="dialog" aria-label="Sound" hidden>
+      <p id="voice-line" class="pop__voice"><span class="eng pop__key">Voice</span><span id="voice-line-text" class="pop__voice-text"></span></p>
+      <div id="row-eleven-retry" class="pop__retry" hidden>
+        <button type="button" id="btn-eleven-retry" class="tool tool--outline">Try again</button>
+      </div>
+      <div id="row-speaking" class="pop__live" hidden>
+        <span class="pop__lamp" aria-hidden="true"></span><span class="pop__live-text"><span id="speaking-text">Reading this scene aloud</span><span class="pop__live-room" aria-hidden="true">Reading waits for normal speed (1x)</span></span>
+        <button type="button" id="btn-narration-pause" class="tool tool--outline">Pause</button>
+        <button type="button" id="btn-narration-stop" class="tool tool--amber">Stop</button>
+      </div>
+      <div class="pop__row">
+        <span class="eng pop__key" id="lbl-narration">Narration</span>
+        <button type="button" id="sw-narration" class="switch" role="switch" aria-checked="true" aria-labelledby="lbl-narration"><span class="switch__lamp" aria-hidden="true"></span></button>
+      </div>
+      <p id="narration-source" class="pop__note"></p>
+      <p id="sound-reading" class="pop__note pop__reading" hidden>Books are read by the device voice, which is free.</p>
+      <div class="pop__test" id="row-test">
+        <button type="button" id="btn-test-voice" class="tool tool--outline pop__test-btn"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg>Test voice</button>
+        <p id="test-result" class="pop__note pop__test-result" role="status" aria-live="polite"></p>
+      </div>
+      <p id="sound-phone-help" class="pop__note" hidden>No sound? Check the ring/silent switch on the side of the phone and turn up the volume.</p>
+      <div class="pop__row" id="row-voice" hidden>
+        <label class="eng pop__key pop__key--voice" for="voice" id="lbl-voice">Story voice<span id="inuse-story" class="pop__inuse" hidden>in use</span></label>
+        <select id="voice" class="select"></select>
+      </div>
+      <div class="pop__row" id="row-voice-idea" hidden>
+        <label class="eng pop__key pop__key--voice" for="voice-idea" id="lbl-voice-idea">Idea voice<span id="inuse-idea" class="pop__inuse" hidden>in use</span></label>
+        <select id="voice-idea" class="select"></select>
+      </div>
+      <p id="eleven-note" class="pop__note" hidden></p>
+      <p id="voice-hint" class="pop__note" hidden></p>
+      <div class="pop__row pop__row--line" id="row-characters">
+        <span class="eng pop__key" id="lbl-characters">Character voices</span>
+        <button type="button" id="sw-characters" class="switch" role="switch" aria-checked="true" aria-labelledby="lbl-characters"><span class="switch__lamp" aria-hidden="true"></span></button>
+      </div>
+      <!-- who speaks in the show on stage, and in which voice: one row per character (js/ui.js setVoiceCast) -->
+      <div id="cast-voices" class="cast" role="group" aria-labelledby="cast-voices-head" hidden>
+        <h3 id="cast-voices-head" class="eng cast__head">Voices in this story</h3>
+        <p id="cast-voices-note" class="pop__note" hidden></p>
+        <p id="cast-voices-cost" class="pop__note" hidden></p>
+        <div id="cast-voices-list" class="cast__list"></div>
+      </div>
+      <!-- Read it yourself: the person's own recording of this story as its narration (js/ui.js
+           setOwnReading). One line says what it is, or what reads this story now; the button opens
+           the sheet of the same name (#own-sheet). Hidden where it is not offered. -->
+      <div id="own-row" class="own-row" role="group" aria-labelledby="own-row-head" hidden>
+        <h3 id="own-row-head" class="eng own-row__head">Read it yourself</h3>
+        <p id="own-row-note" class="pop__note own-row__note"></p>
+        <button type="button" id="btn-own-open" class="tool tool--outline own-row__btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="own-sheet" aria-labelledby="own-row-head own-row-btn-text" aria-describedby="own-row-note"><span id="own-row-btn-text">Show me how</span></button>
+      </div>
+      <div class="pop__row" id="row-speed">
+        <label class="eng pop__key" for="speed">Speed</label>
+        <span class="slider slider--wide"><input type="range" id="speed" min="0.7" max="1.5" step="0.05" value="1" aria-valuetext="normal speed"></span>
+        <span id="speed-value" class="mono pop__val">1.0&times;</span>
+      </div>
+      <p id="speed-note" class="pop__note" hidden></p>
+      <div class="pop__row">
+        <label class="eng pop__key" for="ambience">Ambience</label>
+        <span class="slider slider--wide"><input type="range" id="ambience" min="0" max="1" step="0.05" value="0.5"></span>
+        <span id="ambience-value" class="mono pop__val">50</span>
+      </div>
+    </div>
+
+    <div id="pop-options" class="pop pop--options" role="dialog" aria-label="Options" hidden>
+      <div class="pop__row">
+        <span class="eng pop__key" id="lbl-length">Length</span>
+        <div class="seg seg--text" role="radiogroup" aria-labelledby="lbl-length">
+          <label class="seg__opt"><input type="radio" name="opt-scenes" id="opt-scenes-6" value="6"><span>Short<i class="mono" aria-hidden="true">~6</i><span class="vh">, about 6 scenes</span></span></label>
+          <label class="seg__opt"><input type="radio" name="opt-scenes" id="opt-scenes-10" value="10" checked><span>Medium<i class="mono" aria-hidden="true">~10</i><span class="vh">, about 10 scenes</span></span></label>
+          <label class="seg__opt"><input type="radio" name="opt-scenes" id="opt-scenes-16" value="16"><span>Long<i class="mono" aria-hidden="true">~16</i><span class="vh">, about 16 scenes</span></span></label>
+        </div>
+      </div>
+      <div class="pop__row">
+        <span class="eng pop__key" id="lbl-pace">Pace</span>
+        <div class="seg seg--text" role="radiogroup" aria-labelledby="lbl-pace">
+          <label class="seg__opt"><input type="radio" name="opt-pace" id="opt-pace-calm" value="calm" checked><span>Calm</span></label>
+          <label class="seg__opt"><input type="radio" name="opt-pace" id="opt-pace-lively" value="lively"><span>Lively</span></label>
+        </div>
+      </div>
+      <div class="pop__row" id="row-acting">
+        <span class="eng pop__key" id="lbl-acting">Acting</span>
+        <div class="seg seg--text" role="radiogroup" aria-labelledby="lbl-acting" aria-describedby="acting-note">
+          <label class="seg__opt"><input type="radio" name="opt-acting" id="opt-acting-on" value="on" checked><span>AI acting</span></label>
+          <label class="seg__opt"><input type="radio" name="opt-acting" id="opt-acting-off" value="off"><span>Plain</span></label>
+        </div>
+      </div>
+      <p id="acting-note" class="pop__note">AI acting: the AI directs each character's gestures (a jump, a bow, a startle) and may add flocks, swirls, fountains and ribbons of light.</p>
+      <div class="pop__row">
+        <span class="eng pop__key" id="lbl-audience">For</span>
+        <div class="seg seg--text" role="radiogroup" aria-labelledby="lbl-audience">
+          <label class="seg__opt"><input type="radio" name="opt-audience" id="opt-audience-all" value="all" checked><span>Everyone</span></label>
+          <label class="seg__opt"><input type="radio" name="opt-audience" id="opt-audience-kids" value="kids"><span>Children</span></label>
+        </div>
+      </div>
+      <div class="pop__row" id="row-tier">
+        <span class="eng pop__key" id="lbl-tier">Detail</span>
+        <div class="seg seg--text" role="radiogroup" aria-labelledby="lbl-tier">
+          <label class="seg__opt"><input type="radio" name="opt-tier" id="opt-tier-quick" value="quick"><span>Fast draft</span></label>
+          <label class="seg__opt"><input type="radio" name="opt-tier" id="opt-tier-default" value="default" checked><span>Balanced</span></label>
+          <label class="seg__opt"><input type="radio" name="opt-tier" id="opt-tier-complex" value="complex"><span>Richest</span></label>
+        </div>
+      </div>
+      <!-- One press: six plain lines about what this device allows (js/diagnostics.js). Nothing is sent. -->
+      <div class="check" id="row-check">
+        <button type="button" id="btn-check" class="tool tool--outline" aria-describedby="check-help">Check this device</button>
+        <p id="check-help" class="pop__note check__help">Checks what Lightloom can use on this device. Nothing is sent anywhere.</p>
+        <ul id="check-lines" class="check__lines mono" aria-live="polite" hidden></ul>
+      </div>
+    </div>
+
+    <div id="pop-book" class="pop pop--book" role="dialog" aria-label="Book" hidden>
+      <div class="book__head">
+        <svg class="ic book__icon" aria-hidden="true"><use href="#i-book"/></svg>
+        <div class="book__id">
+          <p id="book-title" class="book__title"></p>
+          <p id="book-meta" class="book__meta mono"></p>
+          <p id="book-credit" class="book__credit" hidden></p>
+        </div>
+        <div class="book__head-acts">
+          <button type="button" id="btn-book-remove" class="tool tool--quiet">Remove</button>
+          <button type="button" id="btn-book-forget" class="tool tool--quiet" hidden>Forget this book</button>
+        </div>
+      </div>
+      <div id="book-loading" class="book__loading" hidden>
+        <div class="meter" id="book-meter" role="progressbar" aria-label="Reading the file" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="book-meter-fill" class="meter__fill"></span></div>
+        <div class="book__progress">
+          <p class="pop__note book__progress-text"><span id="book-loading-text">Reading the file</span></p>
+          <span id="book-loading-pct" class="mono book__pct"></span>
+          <button type="button" id="btn-book-cancel" class="tool tool--quiet">Cancel</button>
+        </div>
+      </div>
+      <div id="book-failed" class="book__failed" hidden>
+        <p id="book-error" class="book__error"></p>
+        <div class="pop__actions">
+          <button type="button" id="btn-book-retry" class="tool tool--amber" hidden><svg class="ic" aria-hidden="true"><use href="#i-retry"/></svg>Try again</button>
+          <button type="button" id="btn-book-other" class="tool tool--outline">Choose another file</button>
+          <button type="button" id="btn-book-starter" class="tool tool--outline" hidden>Try it with a short story</button>
+        </div>
+      </div>
+      <p id="book-notice" class="pop__note book__notice" hidden></p>
+      <!-- Reading the whole book aloud (book-reading spec §1.1, §1.8): filled by js/ui.js, text only. -->
+      <div id="book-read" class="book__read" hidden>
+        <ul id="book-notices" class="book__notices" hidden></ul>
+        <p id="book-message" class="book__message" hidden></p>
+        <div class="book__read-acts">
+          <button type="button" id="btn-read" class="tool tool--amber book__read-btn"><span id="btn-read-text"></span></button>
+          <button type="button" id="btn-read-attach" class="tool tool--amber book__read-btn" hidden><svg class="ic" aria-hidden="true"><use href="#i-attach"/></svg>Attach</button>
+          <button type="button" id="btn-read-restart" class="tool tool--outline" hidden>Start from the beginning</button>
+        </div>
+        <p id="book-usage" class="pop__note book__usage"></p>
+        <p id="book-kids" class="pop__note book__kids" hidden>Lightloom reads every word of the book as written and can’t check whether it suits children. Choose a book you know. The pictures are kept gentle.</p>
+        <p class="book__pictures"><span id="book-pictures" class="book__pictures-text"></span><button type="button" id="btn-book-pictures" class="tool tool--quiet book__change" aria-describedby="book-pictures">Change</button></p>
+        <ul id="book-recent" class="book__recent" aria-label="Recent books" hidden></ul>
+        <p id="book-help" class="pop__note book__help" hidden>Your PDF needs to be in the Files app, for example in Downloads. If it opened in Books, open it there, tap Share, then Save to Files.</p>
+      </div>
+      <p id="book-short" class="eng book__short" hidden>Or make one short hologram</p>
+      <div id="book-ready" hidden>
+        <div class="book__choice" role="radiogroup" aria-label="How much of the book">
+          <label class="radio"><input type="radio" name="book-sel" id="book-sel-all" value="all" checked><span class="radio__mark" aria-hidden="true"></span><span>Whole book, condensed</span></label>
+          <label class="radio"><input type="radio" name="book-sel" id="book-sel-some" value="some"><span class="radio__mark" aria-hidden="true"></span><span>Chosen chapters</span><span id="book-sel-count" class="mono radio__aside"></span></label>
+        </div>
+        <ul id="book-chapters" class="chapters" aria-label="Chapters"></ul>
+      </div>
+      <p id="book-foot" class="pop__note book__foot">The book stays in this page. Only the passage you animate is sent to the AI.</p>
+    </div>
+
+    <!-- Reading: the chapter list ("Chapter 1 ▾" on the reading bar). -->
+    <div id="pop-chapters" class="pop pop--chapters" role="dialog" aria-label="Chapters" hidden>
+      <ul id="read-chapters" class="readch"></ul>
+    </div>
+
+    <!-- Five ways to look at the same show. Each mode: its name, one plain helper line, and (while it is
+         the chosen one) its options right under it. -->
+    <div id="pop-view" class="pop pop--view" role="dialog" aria-labelledby="view-heading" hidden>
+      <h2 id="view-heading" class="eng pop__head">View</h2>
+      <button type="button" id="btn-view-projector" class="vproj" aria-describedby="view-projector-help"><svg class="ic" aria-hidden="true"><use href="#i-projector"/></svg>
+        <span class="vproj__text"><span class="vproj__name">Phone projector</span><span class="vproj__help" id="view-projector-help">One tap: full screen and playing, for a clear pyramid or sheet on a phone lying flat.</span></span></button>
+      <button type="button" id="btn-view-tv" class="vproj" aria-describedby="view-tv-help"><svg class="ic" aria-hidden="true"><use href="#i-airplay"/></svg>
+        <span class="vproj__text"><span class="vproj__name">AirPlay to a TV</span><span class="vproj__help" id="view-tv-help">Full screen and playing, for a TV or projector that mirrors this phone.</span></span></button>
+      <div class="views" role="group" aria-label="View mode">
+        <div class="vmode" data-mode="stage">
+          <label class="vmode__pick"><input type="radio" name="view" id="view-stage" value="stage" aria-labelledby="view-stage-name" aria-describedby="view-stage-help" checked><span class="radio__mark" aria-hidden="true"></span>
+            <span class="vmode__text"><span class="vmode__name" id="view-stage-name">Stage</span><span class="vmode__help" id="view-stage-help">The hologram above the projector.</span></span></label>
+        </div>
+        <div class="vmode" data-mode="inside">
+          <label class="vmode__pick"><input type="radio" name="view" id="view-inside" value="inside" aria-labelledby="view-inside-name" aria-describedby="view-inside-help"><span class="radio__mark" aria-hidden="true"></span>
+            <span class="vmode__text"><span class="vmode__name" id="view-inside-name">Step inside</span><span class="vmode__help" id="view-inside-help">Stand in the scene. Drag to look around, W A S D to walk.</span></span></label>
+          <div class="vmode__opts" id="view-opts-inside">
+            <div class="pop__row pop__row--line">
+              <span class="eng pop__key" id="lbl-follow">Follow the story</span>
+              <button type="button" id="sw-follow" class="switch" role="switch" aria-checked="true" aria-labelledby="lbl-follow"><span class="switch__lamp" aria-hidden="true"></span></button>
+            </div>
+          </div>
+        </div>
+        <div class="vmode" data-mode="window">
+          <label class="vmode__pick"><input type="radio" name="view" id="view-window" value="window" aria-labelledby="view-window-name" aria-describedby="view-window-help"><span class="radio__mark" aria-hidden="true"></span>
+            <span class="vmode__text"><span class="vmode__name" id="view-window-name">Depth window</span><span class="vmode__help" id="view-window-help">Move the pointer: the screen becomes a window with real depth.</span></span></label>
+          <div class="vmode__opts" id="view-opts-window">
+            <div class="pop__row">
+              <label class="eng pop__key" for="vo-strength">Strength</label>
+              <span class="slider slider--wide"><input type="range" id="vo-strength" min="0" max="1" step="0.05" value="0.6"></span>
+              <span id="vo-strength-value" class="mono pop__val">60</span>
+            </div>
+          </div>
+        </div>
+        <div class="vmode" data-mode="pyramid">
+          <label class="vmode__pick"><input type="radio" name="view" id="view-pyramid" value="pyramid" aria-labelledby="view-pyramid-name" aria-describedby="view-pyramid-help"><span class="radio__mark" aria-hidden="true"></span>
+            <span class="vmode__text"><span class="vmode__name" id="view-pyramid-name">Pyramid</span><span class="vmode__help" id="view-pyramid-help">Four views for a hologram pyramid. Lay the screen flat, stand a clear pyramid on the center, small end down, and dim the room.</span></span></label>
+          <div class="vmode__opts" id="view-opts-pyramid">
+            <div class="pop__row">
+              <span class="eng pop__key" id="lbl-layout">Layout</span>
+              <div class="seg seg--text" role="radiogroup" aria-labelledby="lbl-layout">
+                <label class="seg__opt"><input type="radio" name="vo-layout" id="vo-layout-outward" value="outward" checked><span>Screen below</span></label>
+                <label class="seg__opt"><input type="radio" name="vo-layout" id="vo-layout-inward" value="inward"><span>Screen above</span></label>
+              </div>
+            </div>
+            <div class="pop__row pop__row--line">
+              <span class="eng pop__key" id="lbl-mirror">Mirror</span>
+              <button type="button" id="sw-mirror" class="switch" role="switch" aria-checked="true" aria-labelledby="lbl-mirror"><span class="switch__lamp" aria-hidden="true"></span></button>
+            </div>
+            <div class="pop__row" id="vo-row-gap">
+              <label class="eng pop__key" for="vo-gap">Center gap</label>
+              <span class="slider slider--wide"><input type="range" id="vo-gap" min="0" max="0.5" step="0.01" value="0.12"></span>
+              <span id="vo-gap-value" class="mono pop__val">12</span>
+            </div>
+            <div class="pop__row" id="vo-row-size">
+              <label class="eng pop__key" for="vo-size">Size</label>
+              <span class="slider slider--wide"><input type="range" id="vo-size" min="0.5" max="1" step="0.01" value="1"></span>
+              <span id="vo-size-value" class="mono pop__val">100</span>
+            </div>
+            <div class="vtraced" id="vo-traced" hidden>
+              <p class="pop__note">Sized to the pyramid you traced.</p>
+              <button type="button" id="btn-vo-reset" class="tool tool--quiet">Reset size</button>
+            </div>
+            <button type="button" id="btn-view-fullscreen" class="tool tool--outline vmode__wide"><svg class="ic" aria-hidden="true"><use href="#i-fullscreen"/></svg>Fullscreen</button>
+          </div>
+        </div>
+        <div class="vmode" data-mode="stereo">
+          <label class="vmode__pick"><input type="radio" name="view" id="view-stereo" value="stereo" aria-labelledby="view-stereo-name" aria-describedby="view-stereo-help"><span class="radio__mark" aria-hidden="true"></span>
+            <span class="vmode__text"><span class="vmode__name" id="view-stereo-name">Stereo pair</span><span class="vmode__help" id="view-stereo-help">Cross your eyes until the two pictures merge into one with depth.</span></span></label>
+          <div class="vmode__opts" id="view-opts-stereo">
+            <div class="pop__row">
+              <span class="eng pop__key" id="lbl-method">Method</span>
+              <div class="seg seg--text" role="radiogroup" aria-labelledby="lbl-method">
+                <label class="seg__opt"><input type="radio" name="vo-method" id="vo-method-cross" value="cross" checked><span>Cross</span></label>
+                <label class="seg__opt"><input type="radio" name="vo-method" id="vo-method-parallel" value="parallel"><span>Parallel</span></label>
+              </div>
+            </div>
+            <div class="pop__row">
+              <label class="eng pop__key" for="vo-separation">Separation</label>
+              <span class="slider slider--wide"><input type="range" id="vo-separation" min="0" max="1" step="0.05" value="0.5"></span>
+              <span id="vo-separation-value" class="mono pop__val">50</span>
+            </div>
+            <div class="pop__row">
+              <label class="eng pop__key" for="vo-width">Width</label>
+              <span class="slider slider--wide"><input type="range" id="vo-width" min="0.3" max="1" step="0.01" value="1"></span>
+              <span id="vo-width-value" class="mono pop__val">100</span>
+            </div>
+          </div>
+        </div>
+        <div class="vmode" data-mode="sheet">
+          <label class="vmode__pick"><input type="radio" name="view" id="view-sheet" value="sheet" aria-labelledby="view-sheet-name" aria-describedby="view-sheet-help"><span class="radio__mark" aria-hidden="true"></span>
+            <span class="vmode__text"><span class="vmode__name" id="view-sheet-name">Single sheet</span><span class="vmode__help" id="view-sheet-help">One large picture for a clear sheet leaning at 45° over the flat screen, seen from one side.</span></span></label>
+          <div class="vmode__opts" id="view-opts-sheet">
+            <div class="pop__row pop__row--line vturns">
+              <button type="button" id="btn-vo-flip" class="tool tool--outline" aria-describedby="vo-flip-help"><svg class="ic" aria-hidden="true"><use href="#i-flip"/></svg>Flip</button>
+              <span class="vturns__help" id="vo-flip-help">Sit opposite</span>
+              <button type="button" id="btn-vo-turn" class="tool tool--outline" aria-describedby="vo-turn-help"><svg class="ic" aria-hidden="true"><use href="#i-turn"/></svg>Turn</button>
+              <span class="vturns__help" id="vo-turn-help">Next side</span>
+            </div>
+            <p class="pop__note vwhere" id="vo-sheet-where">Sit at the left long side.</p>
+            <div class="pop__row">
+              <label class="eng pop__key" for="vo-sheet-size">Size</label>
+              <span class="slider slider--wide"><input type="range" id="vo-sheet-size" min="0.5" max="1" step="0.01" value="1"></span>
+              <span id="vo-sheet-size-value" class="mono pop__val">100</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="vpicture" id="row-picture">
+        <div class="pop__row">
+          <span class="eng pop__key" id="lbl-picture">Picture</span>
+          <div class="seg seg--text" role="radiogroup" aria-labelledby="lbl-picture" aria-describedby="picture-note">
+            <label class="seg__opt"><input type="radio" name="picture" id="picture-hologram" value="hologram"><span>Hologram</span></label>
+            <label class="seg__opt"><input type="radio" name="picture" id="picture-vivid" value="vivid" checked><span>Mixed</span></label>
+            <label class="seg__opt"><input type="radio" name="picture" id="picture-solid" value="solid"><span>Solid</span></label>
+            <label class="seg__opt"><input type="radio" name="picture" id="picture-soft" value="soft"><span>Soft glow</span></label>
+            <label class="seg__opt"><input type="radio" name="picture" id="picture-toon" value="toon"><span>Toon</span></label>
+            <label class="seg__opt"><input type="radio" name="picture" id="picture-real" value="real"><span>Lifelike</span></label>
+          </div>
+        </div>
+        <p id="picture-note" class="pop__note">Solid bodies with clear outlines among glowing lines and lights.</p>
+      </div>
+      <div class="vtouch" id="row-touch">
+        <div class="pop__row">
+          <span class="eng pop__key" id="lbl-touch">Touch play</span>
+          <button type="button" id="sw-touch" class="switch" role="switch" aria-checked="true" aria-labelledby="lbl-touch" aria-describedby="touch-note"><span class="switch__lamp" aria-hidden="true"></span></button>
+        </div>
+        <p id="touch-note" class="pop__note">Tap a character and it reacts. Press and hold one to carry it; let go and it springs back.</p>
+      </div>
+      <div class="vphoto" id="row-photo" hidden>
+        <div class="pop__row">
+          <span class="eng pop__key" id="lbl-photo-back">Photo</span>
+          <button type="button" id="sw-photo" class="switch" role="switch" aria-checked="true" aria-labelledby="lbl-photo-back" aria-describedby="photo-note"><span class="switch__lamp" aria-hidden="true"></span></button>
+        </div>
+        <p id="photo-note" class="pop__note">This story plays in front of the photo it was made from.</p>
+      </div>
+      <div class="vbacking" id="row-backing" hidden>
+        <div class="pop__row">
+          <label class="eng pop__key" for="backing">Backing</label>
+          <span class="slider slider--wide"><input type="range" id="backing" min="0" max="1" step="0.05" value="0" aria-describedby="backing-help"></span>
+          <span id="backing-value" class="mono pop__val">0</span>
+        </div>
+        <p id="backing-help" class="pop__note">A soft dark plate behind the hologram, for light wallpapers.</p>
+      </div>
+    </div>
+  </section>
+
+  <div id="pop-float" class="pop pop--float" role="dialog" aria-label="Float over desktop" hidden>
+    <p id="float-text" class="pop__text">Floating the hologram over your desktop needs the Lightloom desktop app.</p>
+    <div class="pop__actions">
+      <button type="button" id="btn-install" class="tool tool--amber" hidden>Install the app</button>
+      <button type="button" id="btn-openapp" class="tool tool--amber" hidden>Open the app</button>
+    </div>
+  </div>
+
+  <div id="scrim" class="scrim" hidden></div>
+  <aside id="library" class="drawer" role="dialog" aria-modal="true" aria-labelledby="library-title" hidden>
+    <header class="drawer__head">
+      <h2 id="library-title" class="eng drawer__title">Library</h2>
+      <button type="button" id="btn-library-close" class="ib" aria-label="Close library"><svg class="ic"><use href="#i-close"/></svg></button>
+    </header>
+    <div class="drawer__body">
+      <section class="shelf" aria-labelledby="shelf-samples-title">
+        <div class="shelf__head"><h3 id="shelf-samples-title" class="eng">Samples</h3></div>
+        <ul id="list-starter" class="shows shows--starter"></ul>
+        <ul id="list-samples" class="shows"></ul>
+      </section>
+      <section class="shelf" aria-labelledby="shelf-saved-title">
+        <div class="shelf__head">
+          <h3 id="shelf-saved-title" class="eng">My holograms</h3>
+          <button type="button" id="btn-import" class="tool tool--quiet"><svg class="ic"><use href="#i-import"/></svg><span>Import</span></button>
+          <input type="file" id="import-file" class="vh" tabindex="-1" aria-hidden="true" accept=".json,application/json">
+        </div>
+        <p id="storage-line" class="shelf__note"></p>
+        <button type="button" id="btn-copy-cloud" class="tool tool--outline shelf__copy" hidden></button>
+        <ul id="list-saved" class="shows"></ul>
+        <p id="saved-empty" class="shelf__empty" hidden>Nothing saved yet. Type an idea in the console and press Animate, and the finished hologram is kept here.</p>
+      </section>
+      <p class="shelf__note ll-about">Holograms made with Animate are directed by an AI from Anthropic. The recorded voices are AI voices from ElevenLabs. <a href="../comics/privacy.html">Privacy</a> · <a href="../">Light Loom home</a></p>
+    </div>
+  </aside>
+
+  <!-- Read it yourself: a person's own recording of the story on stage, played as its narration.
+       A sheet over the page (js/ui.js setOwnReading, setOwnScript): what will happen, the words to
+       read, attaching the recording, checking where each scene starts, switching it off, removing
+       it. The recording is only ever handed to the controller as a File: it never leaves the device. -->
+  <div id="own-scrim" class="scrim own-scrim" hidden></div>
+  <section id="own-sheet" class="own" role="dialog" aria-modal="true" aria-labelledby="own-title" hidden>
+    <header class="own__head">
+      <button type="button" id="btn-own-back" class="tool tool--quiet own__back" hidden><svg class="ic" aria-hidden="true"><use href="#i-prev"/></svg>Back</button>
+      <h2 id="own-title" class="eng own__title">Read it yourself</h2>
+      <button type="button" id="btn-own-close" class="ib own__close" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+    </header>
+    <div id="own-body" class="own__body" tabindex="-1">
+      <!-- the last attach failed: said once, here -->
+      <p id="own-error" class="own__error" role="alert" hidden></p>
+
+      <!-- nothing attached: what will happen, before anything is done -->
+      <div id="own-intro" class="own__part" hidden>
+        <ol class="own__steps">
+          <li>Record yourself reading this story aloud. The words are on the next screen.</li>
+          <li>Attach the recording here.</li>
+          <li>Lightloom finds each scene in it and plays your recording as the story’s narration.</li>
+        </ol>
+        <p class="own__private">Your recording stays on this device. It is not sent to anyone.</p>
+        <p class="own__note">Attach your own reading, or one that somebody recorded for you and agreed to.</p>
+        <p id="own-count" class="own__note" hidden></p>
+      </div>
+
+      <!-- listening to a file: nothing here can be pressed -->
+      <div id="own-busy" class="own__part" hidden>
+        <p id="own-busy-text" class="own__lead">Listening to your reading…</p>
+        <p id="own-busy-name" class="own__name" dir="auto"></p>
+        <div class="meter is-unknown own__meter" aria-hidden="true"><span class="meter__fill"></span></div>
+        <p class="own__note">Lightloom is finding each scene in it, here on this device. A long recording can take a little while.</p>
+      </div>
+
+      <!-- attached and it fits: use it or not, what Lightloom noticed, and where each scene starts -->
+      <div id="own-ready" class="own__part" hidden>
+        <p id="own-ready-text" class="own__lead"></p>
+        <p class="own__name"><span id="own-name" dir="auto"></span><span id="own-length" class="mono own__length"></span></p>
+        <button type="button" id="sw-own-use" class="own-use" role="switch" aria-checked="true"><span class="own-use__name">Use my reading</span><span class="switch" aria-hidden="true"><span class="switch__lamp"></span></span></button>
+        <p id="own-kept" class="own__note" hidden>Your reading is here for this visit only. It is not kept after you close this page.</p>
+        <ul id="own-problems" class="own__problems" aria-label="What Lightloom noticed" hidden></ul>
+        <h3 id="own-check-head" class="eng own__sub">Check the scenes</h3>
+        <p id="own-check-help" class="own__note">Listen to how each scene begins. If one begins too early or too late, move its start. If a scene is missing from your recording, read the story again and attach the new one.</p>
+        <ol id="own-scenes" class="own-scenes" aria-labelledby="own-check-head"></ol>
+      </div>
+
+      <!-- attached, but it cannot be used: the story's words changed, or the recording is not here -->
+      <div id="own-unfit" class="own__part" hidden>
+        <p id="own-unfit-text" class="own__lead"></p>
+        <p id="own-unfit-name" class="own__name" dir="auto"></p>
+      </div>
+
+      <div id="own-acts" class="own__acts" hidden>
+        <button type="button" id="btn-own-words" class="tool tool--outline">Show the words to read</button>
+        <button type="button" id="btn-own-attach" class="tool tool--outline"><svg class="ic" aria-hidden="true"><use href="#i-attach"/></svg><span id="own-attach-text">Attach my reading</span></button>
+        <button type="button" id="btn-own-remove" class="tool tool--outline own__remove" hidden>Remove my reading</button>
+      </div>
+      <!-- (Remove is asked once more: a reading takes minutes to make) -->
+      <div id="own-confirm" class="own__confirm" role="group" aria-labelledby="own-confirm-text" hidden>
+        <p id="own-confirm-text" class="own__confirm-text">Remove your reading from this story?</p>
+        <button type="button" id="btn-own-remove-yes" class="tool tool--danger">Remove</button>
+        <button type="button" id="btn-own-remove-no" class="tool tool--outline">Keep</button>
+      </div>
+      <p id="own-attach-note" class="own__note" hidden></p>
+
+      <!-- the words to read: how to do it, then every scene in the order Lightloom reads it. Nothing
+           covers the words while they scroll; the way on (Attach my reading) comes after the last one. -->
+      <div id="own-words" class="own__part own__words" hidden>
+        <ul id="own-tips" class="own__tips">
+          <li>Read every line, in order, in one recording.</li>
+          <li>Read only the bright words. Leave out the scene numbers and the names.</li>
+          <li>Take a breath between scenes.</li>
+          <li>Read in a quiet room, with the phone a hand’s width from your mouth.</li>
+          <li>Begin with the story’s first words, so the captions keep in step. A goodbye at the end is fine.</li>
+          <!-- (on a phone: the page cannot always keep the screen on, see js/ui.js onOwnWords) -->
+          <li id="own-tip-awake" hidden>If the screen dims while you read, touch it.</li>
+        </ul>
+        <div class="own__how">
+          <p id="own-how-label" class="own__note">On an iPhone:</p>
+          <ol id="own-how" class="own__steps" aria-labelledby="own-how-label">
+            <li>Start a recording in Voice Memos.</li>
+            <li>Come back to this page and read.</li>
+            <li>Stop the recording and choose Save to Files from its menu.</li>
+            <li>Come back and tap Attach my reading.</li>
+          </ol>
+          <p id="own-how-other" class="own__note" hidden>On another phone or a computer, use any sound recorder and save the recording as a file.</p>
+        </div>
+        <p id="own-script-wait" class="own__note" hidden>Getting the words…</p>
+        <div id="own-script" class="own-script"></div>
+        <div class="own__acts own__acts--end">
+          <button type="button" id="btn-own-attach-end" class="tool tool--amber"><svg class="ic" aria-hidden="true"><use href="#i-attach"/></svg>Attach my reading</button>
+        </div>
+      </div>
+    </div>
+    <!-- what just happened, for a screen reader: listening, attached, which scene plays, a start moved -->
+    <p id="own-live" class="vh" role="status" aria-live="polite"></p>
+    <input type="file" id="own-file" class="vh" tabindex="-1" aria-hidden="true" accept="audio/*,video/*">
+  </section>
+
+  <div id="drop-veil" class="drop-veil" hidden><p><span class="eng">Drop</span><span id="drop-veil-text">a book to adapt it, or a saved hologram to import it</span></p></div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Light Loom Studio</title>
+<meta name="description" content="Light Loom Studio makes creative apps: a comic maker, and Hologram &amp; Animation, where stories play as glowing 3D scenes."><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="comics/style.css?v=10">
+<style>
+.hero{position:relative;overflow:hidden;display:grid;place-items:center;min-height:min(66vh,560px)}
+.hero>svg{position:absolute;inset:0;width:100%;height:100%}
+.hero div{position:relative;background:#fff;border:6px solid var(--ink);padding:clamp(24px,5vw,52px);margin:40px 16px;max-width:600px}
+.hero h1{font-size:clamp(2.4rem,8vw,4.4rem)}.hero p{font-size:1.15rem;margin-top:12px}
+.app{display:grid;grid-template-columns:1fr 1.3fr;gap:clamp(20px,4vw,48px);align-items:center;margin-top:12px}.app h2{font-size:clamp(1.6rem,4vw,2.4rem)}.app .btn{margin-top:20px}
+.app+.app{margin-top:clamp(56px,8vw,88px)}
+.holo{display:block;border:4px solid var(--ink);background:#05040a}.holo img{display:block;width:100%;height:auto}
+.strip{display:grid;grid-template-columns:repeat(6,1fr);border:4px solid var(--ink)}.strip .sample{margin:0;height:220px;border:0;border-left:4px solid var(--ink)}.strip .sample:first-child{border:0}.strip .sample>svg{height:150px}
+.strip .sample-play{top:10px;right:10px;bottom:auto;width:34px;height:34px}.strip .sample-play svg{height:20px;width:20px}
+@media(max-width:760px){.app{grid-template-columns:1fr}.strip .sample{height:150px}.strip .sample>svg{height:96px}}
+@media(max-width:560px){.strip{grid-template-columns:repeat(3,1fr)}.strip .sample:nth-child(4){border-left:0}.strip .sample:nth-child(n+4){border-top:4px solid var(--ink)}}
+</style></head><body>
+<section class="hero" style="margin:0"><svg id="weave" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1200 560" aria-hidden="true"></svg>
+<div><h1>Light Loom</h1><p>A studio for creative apps. Bring an idea, leave with something you made.</p></div></section>
+<main><section class="app" style="margin-top:0"><div><h2>Comic maker</h2><p class="lede">Start from a classic book, your own idea or your own script, then make it a comic, anime, manga, webtoon, motion comic or kids' comic.</p><a class="btn btn-primary" id="open" href="comics/index.html">Open the comic maker</a></div><div class="strip" id="strip"></div></section>
+<section class="app"><div><h2>Hologram &amp; Animation</h2><p class="lede">Watch stories play as glowing 3D holograms, have a book read aloud page by page, or type an idea and see it sketched in light.</p><a class="btn btn-primary" href="hologram/">Open Hologram &amp; Animation</a></div><a class="holo" href="hologram/" tabindex="-1" aria-hidden="true"><img src="hologram/preview.jpg" width="960" height="633" alt="" loading="lazy"></a></section></main>
+<footer><p>Light Loom Studio</p><p><a href="mailto:info@lightloom.studio">info@lightloom.studio</a></p><p><a href="comics/privacy.html">Privacy</a></p></footer>
+<div id="app" hidden></div><div id="toast"></div>
+<script src="comics/books.js?v=7"></script><script src="comics/comic-engine.js?v=9"></script><script src="comics/app.js?v=9"></script><script src="comics/comic-input.js?v=7"></script><script src="comics/comic-faces.js?v=10"></script><script src="comics/comic-motion.js?v=10"></script><script src="comics/comic-studio.js?v=10"></script>
+<script>
+if (/^(www\.)?lightloom\.studio$/.test(location.hostname)) document.getElementById("open").href = "https://comics.lightloom.studio/";
+{ // the weave: threads of the four printing inks passing over and under each other
+  const ink = ["#00a3da", "#e5007d", "#ffd500", "#14131a"], w = 56, gap = 80; let a = "", b = "";
+  for (let x = 0; x < 15; x++) a += `<path fill="${ink[x % 4]}" d="M${x * gap + 12} 0h${w}v560h-${w}z"/>`;
+  for (let y = 0; y < 7; y++) for (let x = 0; x < 15; x++) if ((x + y) % 2) b += `<path fill="${ink[(y + 2) % 4]}" d="M${x * gap - 12} ${y * gap + 12}h104v${w}h-104z"/>`; else b += `<path fill="${ink[(y + 2) % 4]}" d="M${x * gap - 12} ${y * gap + 12}h24v${w}h-24zM${x * gap + 68} ${y * gap + 12}h24v${w}h-24z"/>`;
+  document.getElementById("weave").innerHTML = `<path fill="#fff" d="M0 0h1200v560H0z"/>` + a + b;
+  document.getElementById("strip").innerHTML = Object.keys(ComicEngine.STYLES).map(ComicStudio.sample).join("");
+}
+</script></body></html>
