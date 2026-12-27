@@ -16,7 +16,7 @@ The files that have changed on `lightloom.studio` since 24 December 2026, as the
   - `comic-pages.js`: the page editor (drag bubbles and tails, camera, mood, layouts, own pictures, undo) and the Publish tab.
   - What the reader changes is saved in the comic as `book`. Their own pictures go in the browser database `ll_art`.
   - Needs `fonts/bangers.woff2` and `fonts/patrick-hand.woff2` in `comics/fonts/` (Open Font License, licences alongside).
-- Prices (live since 27 December 2026): Premium is $15 a month and Animation is $10 a month. The amounts come from the server,
+- Prices (live since 27 December 2026): Premium is $19.99 a month (30 comics, 20 AI holograms) and Animation is $15 a month. The amounts come from the server,
   `api/prices.php`, which is not in this repository. The pages show Animation and video credits only once AI video is switched on.
 - `comic-art.js`: painted panels and short clips in the page editor. Hidden until AI video is switched on.
 - `hologram-video/` is the AI video studio at `hologram/video/`: words or pictures to video, effects, pictures, storyboards,
