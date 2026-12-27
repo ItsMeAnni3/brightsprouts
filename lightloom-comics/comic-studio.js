@@ -431,7 +431,7 @@ const ComicStudio = (function () {
     },
     agree(v) { ui.agreed = v; try { v ? localStorage.setItem(AGREED, new Date().toISOString().slice(0, 10)) : localStorage.removeItem(AGREED); } catch (e) { /* private browsing */ } },
     askAI() {
-      if (!agreed()) return fail("Please ask a grown-up to read the yellow box and tick it first. Or use the built-in story builder, which sends nothing.");
+      if (!agreed()) return fail("Please ask an adult to read the box marked \u201cAn AI writes this story\u201d and tick it first. Or use the built-in story builder, which sends nothing.");
       if (load().length >= KEEP) return fail("You have " + KEEP + " saved comics, which is the most this device keeps. Delete one you don't need first.");
       ui.busy = true; const mine = paying(); render();
       const say = ["Meeting the characters...", "Working out what goes wrong...", "Writing the funny bits...", "Finding the ending...", "Checking the last page..."]; let n = 0;

@@ -125,7 +125,7 @@ const ComicPages = (function () {
       h = `<h3>Panel ${nth} of ${n}</h3>${own.pic ? "" : `<div class="bk-two"><div class="field"><label for="bk-shot">Camera</label><select id="bk-shot" onchange="ComicPages.pan('shot',this.value)">${SHOTS.map(([k, l]) => opt(k, l, g.pn.shot === "over" ? "two" : g.pn.shot)).join("")}</select></div>
         <div class="field"><label for="bk-mood">Mood</label><select id="bk-mood" onchange="ComicPages.pan('mood',this.value)">${MOODS.map(k => opt(k, k[0].toUpperCase() + k.slice(1), g.pn.mood)).join("")}</select></div></div>`}
         ${range("bk-z", "Zoom", 1, 3, .05, own.zoom || 1, "pan('zoom',+this.value)")}${range("bk-x", "Left and right", -.6, .6, .01, own.dx || 0, "pan('dx',+this.value)")}${range("bk-y", "Up and down", -.6, .6, .01, own.dy || 0, "pan('dy',+this.value)")}
-        <div class="bk-row">${own.pic ? `<button class="btn btn-ghost" onclick="ComicPages.unpic()">Use the drawing again</button>` : `<label class="btn btn-ghost cs-file">Use my own picture<input type="file" accept="image/*" onchange="ComicPages.pic(this.files[0])"></label>`}</div>
+        <div class="bk-row">${own.pic ? `<button class="btn btn-ghost" onclick="ComicPages.unpic()">Use the drawing again</button>` : `<label class="btn btn-ghost cs-file">Use my own picture<input type="file" accept="image/*" onchange="ComicPages.pic(this.files[0])"></label>`}</div>${ComicArt.panelHtml(p, g)}
         <div class="bk-row"><button class="btn btn-ghost" onclick="ComicPages.add('line')">+ Speech</button><button class="btn btn-ghost" onclick="ComicPages.add('caption')">+ Caption</button><button class="btn btn-ghost" onclick="ComicPages.add('sfx')">+ Sound</button></div>
         ${pg.strip ? "" : `<h4>Page layout</h4><div class="bk-lays">${B.LAY[Math.min(6, n)].map((x, i) => `<button aria-pressed="${pg.lay === i}" aria-label="Layout ${i + 1}" onclick="ComicPages.lay(${i})">${B.layThumb(Math.min(6, n), i, E.STYLES[p.style].rtl)}</button>`).join("")}</div>`}
         <div class="bk-row">${done}</div>`;
@@ -145,7 +145,7 @@ const ComicPages = (function () {
         <label class="tick"><input type="checkbox" ${b.cover && b.cover.off ? "" : "checked"} onchange="ComicPages.cover('off',!this.checked,1)"><span>Cover</span></label>
         ${B.isStrip(p) ? "" : `<label class="tick"><input type="checkbox" ${b.nums === false ? "" : "checked"} onchange="ComicPages.book('nums',this.checked)"><span>Page numbers</span></label>`}
         <label class="tick"><input type="checkbox" ${S.blank ? "checked" : ""} onchange="ComicPages.blank(this.checked)"><span>Empty panels to draw in</span></label>
-        <h3 class="bk-styles">Art style</h3>${looksHtml(b.look || "clean", "ComicPages.look")}`;
+        ${ComicArt.bookHtml(p)}<h3 class="bk-styles">Art style</h3>${looksHtml(b.look || "clean", "ComicPages.look")}`;
     }
     box.innerHTML = h; box.scrollTop = S.sel ? 0 : keepAt; if (!S.sel) { const f = S.pages.find(x => x.kind === "page"), g0 = f && (f.panels.find(x => x.pn.who.length && x.pn.shot !== "wide") || f.panels[0]); if (g0) fillLooks(box, p, { id: "thumb", pn: Object.assign({}, g0.pn, { shot: "close", mood: "calm", who: g0.pn.who.slice(0, 1), beats: [] }), scene: Object.assign({}, g0.scene, { time: "DAY" }) }, p.id + p.style + p.faces + g0.id); }
   }
@@ -183,7 +183,7 @@ const ComicPages = (function () {
       if (form && art && !ui.open) { const d = ComicStudio.demo(ui.style, ui.faces, ui.look), n = mount.form = (mount.form || 0) + 1; B.drawPanel(art, d.p, d.g, 420, 470, Math.min(2, devicePixelRatio || 1), () => mount.form === n).catch(e => console.error(e)); const t = ComicStudio.demo(ui.style, ui.faces, "clean", false); Object.assign(t.g.scene, { time: "DAY" }); fillLooks(form, t.p, t.g, "form" + ui.style + ui.faces); }
       if (!box || !p) return;
       S = { p, pages: B.build(p), sel: null, undo: (mount.id === p.id && mount.undo) || [], stamp: {}, tag: "", when: 0, blank: mount.id === p.id && mount.blank }; mount.id = p.id; mount.undo = S.undo; mount.blank = S.blank;
-      frames(); side(); box.addEventListener("pointerdown", down); box.addEventListener("pointermove", move); box.addEventListener("pointerup", up); box.addEventListener("pointercancel", up); box.addEventListener("keydown", key);
+      frames(); side(); ComicArt.resume(S.p); box.addEventListener("pointerdown", down); box.addEventListener("pointermove", move); box.addEventListener("pointerup", up); box.addEventListener("pointercancel", up); box.addEventListener("keydown", key);
       let w = box.clientWidth; S.ro = new ResizeObserver(() => { if (S && Math.abs(box.clientWidth - w) > 8) { w = box.clientWidth; document.querySelectorAll(".bk-page.bk-on").forEach(f => paint(+f.dataset.i)); } }); S.ro.observe(box);
     },
     done() { choose(null); },
@@ -198,8 +198,8 @@ const ComicPages = (function () {
       let at = s.beats.indexOf(last) + 1; if (t === "caption") { at = s.beats.indexOf(g.pn.beats[0]); if (s.beats[at].np) { b.np = true; delete s.beats[at].np; } B.hand(p, g.id, b.id); }
       s.beats.splice(at, 0, b); S.pages = B.build(p); const i = S.pages.findIndex(x => x.panels.some(k => k.pn.beats.includes(b))); S.sel = { page: Math.max(0, i), item: b.id }; frames(); side(); saved(); const f = el("bk-pages").children[S.sel.page]; if (f && i !== -1) { const r = f.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) f.scrollIntoView({ block: "center" }); } },
     pan(f, v) { const g = panel(); mark(f + g.id); B.put(S.p, "panels", g.id, { [f]: v }); if (f === "shot" || f === "mood") redo(); else again(); },
-    pic(file) { const g = panel(); if (!file || !g) return; const me = S, i = S.sel.page; showToast("Adding your picture..."); B.addPicture(S.p, g.id, file).then(id => { if (S !== me) return; mark(); B.put(S.p, "panels", g.id, { pic: id, zoom: undefined, dx: undefined, dy: undefined }); relayout(i); side(); saved(); }).catch(() => showToast("That picture could not be opened. Try a JPG or PNG.")); },
-    unpic() { mark(); B.put(S.p, "panels", panel().id, { pic: undefined, zoom: undefined, dx: undefined, dy: undefined }); redo(); },
+    pic(file) { const g = panel(); if (!file || !g) return; const me = S, i = S.sel.page; showToast("Adding your picture..."); B.addPicture(S.p, g.id, file).then(id => { if (S !== me) return; mark(); B.put(S.p, "panels", g.id, { pic: id, painted: undefined, zoom: undefined, dx: undefined, dy: undefined }); relayout(i); side(); saved(); }).catch(() => showToast("That picture could not be opened. Try a JPG or PNG.")); },
+    unpic() { mark(); B.put(S.p, "panels", panel().id, { pic: undefined, painted: undefined, zoom: undefined, dx: undefined, dy: undefined }); redo(); },
     lay(i) { const pg = pageAt(S.sel.page); mark(); B.put(S.p, "pages", pg.id, { lay: i }); redo(); },
     title(v) { mark("title"); S.p.title = v || "My Comic"; again(); const h = document.querySelector("main h1"); if (h) h.textContent = S.p.title; },
     cover(f, v, all) { mark("c" + f); const b = S.p.book || (S.p.book = {}); b.cover = Object.assign({}, b.cover, { [f]: v }); if (f === "off") { S.sel = null; relayout(); side(); saved(); } else if (all) redo(); else again(); },
@@ -215,7 +215,7 @@ const ComicPages = (function () {
         const big = kind === "webtoon" && (mb > 20 || r.count > 100) ? " WEBTOON takes up to 100 pictures and 20 MB in one episode, so upload this as two or more." : ""; say(`<div class="cs-note"><b>Your file is ready:</b> ${esc(name)}, ${mb < 1 ? Math.max(1, Math.round(mb * 1024)) + " KB" : mb.toFixed(1) + " MB"}${kind === "webtoon" ? `, ${r.count} pictures` : ""}.${big}</div>`); })
         .catch(e => { if (e && e.stopped) say(""); else { console.error(e); say(`<p class="error-msg">The file was not saved. ${esc(e && e.message || "Please try again.")}</p>`); } }).then(() => { job = null; document.querySelectorAll("[data-out]").forEach(b => { b.disabled = false; }); });
     },
-    looksHtml, fillLooks, _state: () => S
+    looksHtml, fillLooks, _state: () => S, _do: { mark: t => mark(t), saved: () => saved(), side: () => side(), panel: () => panel(), relayout: i => relayout(i) }
   };
   function mount() { /* holds what should survive a screen change: which comic, its undo steps, empty panels */ }
 })();

@@ -80,7 +80,7 @@ const ComicBook = (function () {
         const rtl = E.STYLES[p.style].rtl, gx = st === "manga" ? 13 : 16, gy = st === "manga" ? 26 : 16, foot = b.nums === false ? EDGE : 62;
         page.panels = shape(LAY[Math.min(6, n)][page.lay], n, [EDGE, first ? 150 : EDGE, U - EDGE, page.H - foot], gx, gy, rtl, pg.panels.map(load)).map((q, i) => ({ q, pn: pg.panels[i], id: pg.panels[i].beats[0].id }));
       }
-      page.panels.forEach(g => { g.box = bounds(g.q); g.scene = scene; }); out.push(page);
+      page.panels.forEach(g => { g.box = bounds(g.q); g.scene = scene; g.strip = tall; }); out.push(page);
     });
     return out;
   }
@@ -107,14 +107,14 @@ const ComicBook = (function () {
     return svgPic(["b", st === "kids", s.place, s.time, plain ? pn.mood : pn.shot === "full", w, h].join("|"), () => ComicStudio._draw.background(s, pn, false, st).replace(/^<svg [^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice">`), w, h);
   }
   /** Where the characters stand in a panel, in page units: x is the middle, u is the size of one figure unit. */
-  function cast(p, g) {
-    if (g.cast) return g.cast;
-    const { pn, box } = g, st = E.artStyle(p.style), n = pn.who.length; if (!n || get(p, "panels", g.id).pic) return g.cast = [];
+  function cast(p, g) { if (!g.cast) letter(p, g); return g.cast; }
+  function stand(p, g, size) {
+    const { pn, box } = g, st = E.artStyle(p.style), n = pn.who.length, own = get(p, "panels", g.id); if (!n || own.pic && !own.painted) return [];      // a painted panel keeps everybody where the drawing had them
     const tall = pn.who.map(w => { const c = castOf(p, w); return F.tall(c, F.of(p, c), st); }), talk = Math.min(.2, load(pn) / 170);
-    const share = { wide: .6, full: .82, medium: .74, two: .7, over: .7, low: .82, close: .88 }[pn.shot] - talk, slot = box.w * (n > 1 ? .92 : .8) / n;
-    return g.cast = pn.who.map((name, i) => {
+    const share = { wide: .8, full: .92, medium: .9, two: .86, over: .86, low: .96, close: 1 }[pn.shot] - talk, slot = box.w * (n > 1 ? .96 : .92) / n;      // big in the panel, with room left for what they say
+    return pn.who.map((name, i) => {
       const [, vy, , vh] = ComicStudio._draw.crop(pn.shot, castOf(p, name), F.of(p, castOf(p, name)), st).split(" ").map(Number), rtl = E.STYLES[p.style].rtl, k = rtl ? n - 1 - i : i;
-      const u = Math.min(box.h * share / vh, slot / (n > 1 ? (tall[i] ? 52 : 68) : tall[i] ? 60 : 78)), x = box.x + box.w / 2 + (k - (n - 1) / 2) * slot, feet = pn.shot === "wide" || pn.shot === "full";
+      const u = Math.min(box.h * share / vh, slot / (n > 1 ? (tall[i] ? 47 : 62) : tall[i] ? 54 : 70)) * size, x = box.x + box.w / 2 + (k - (n - 1) / 2) * slot, feet = pn.shot === "wide" || pn.shot === "full";
       const base = box.y + box.h * (feet ? .975 : 1), top = base - (vy + vh) * u;        // where figure unit 0 lands
       return { name, x, u, top, head: tall[i] ? { x: x - 21 * u, y: top + 5 * u, w: 42 * u, h: 43 * u } : { x: x - 33 * u, y: top + 8 * u, w: 66 * u, h: 66 * u }, mouth: { x, y: top + (tall[i] ? 38 : 58) * u } };
     });
@@ -122,7 +122,7 @@ const ComicBook = (function () {
   const artKeys = new Map();
   async function panelArt(p, g, scale, blank) {
     const { pn, box, scene } = g, own = get(p, "panels", g.id), look = (p.book || {}).look || "clean", st = E.artStyle(p.style), w = box.w * scale, h = box.h * scale;
-    const key = JSON.stringify([p.id, st, p.faces, look, blank, g.id, Math.round(w), Math.round(h), scene.place, scene.time, pn.shot, pn.mood, own, pn.who.map(n => { const c = castOf(p, n); return [n, c.kind, c.face, c.shape]; }), load(pn)]);
+    const key = JSON.stringify([p.id, st, p.faces, look, blank, g.id, Math.round(w), Math.round(h), scene.place, scene.time, pn.shot, pn.mood, own, pn.who.map(n => { const c = castOf(p, n); return [n, c.kind, c.face, c.shape]; }), cast(p, g).map(f => Math.round(f.u * 50)), load(pn)]);
     if (artKeys.has(key)) { const v = artKeys.get(key); artKeys.delete(key); artKeys.set(key, v); return v; }
     const c = canvas(w, h), x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
     if (!blank) {
@@ -135,7 +135,7 @@ const ComicBook = (function () {
         cast(p, g).forEach((f, i) => { const s = f.u * scale; x.drawImage(men[i], (f.x - box.x) * scale + (BOX.x - 50) * s, (f.top - box.y) * scale + BOX.y * s, BOX.w * s, BOX.h * s); }); }
       x.restore();
       if (st === "manga" && look === "clean" && !mine) { const d = x.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) a[i] = a[i + 1] = a[i + 2] = (a[i] * .3 + a[i + 1] * .59 + a[i + 2] * .11 - 128) * 1.14 + 128; x.putImageData(d, 0, 0); }
-      L.apply(c, look, scale);
+      if (!mine || own.painted !== look) L.apply(c, look, scale);      // the painter has already finished it in this style
       if (look === "clean" && (st === "manga" || st === "comic") && !mine) { const s = Math.max(2, 7 * scale), t = canvas(s, s), k = t.getContext("2d"); k.fillStyle = st === "manga" ? "#000" : "#e5007d"; k.beginPath(); k.arc(s / 2, s / 2, s * .24, 0, 7); k.fill(); x.save(); x.globalAlpha = .11; x.fillStyle = x.createPattern(t, "repeat"); x.fillRect(0, 0, c.width, c.height); x.restore(); }
     }
     if (w * h < 1.6e6) { artKeys.set(key, c); let n = 0; artKeys.forEach(v => { n += v.width * v.height; }); while (n > 2.4e7 && artKeys.size > 1) { const k = artKeys.keys().next().value; n -= artKeys.get(k).width * artKeys.get(k).height; artKeys.delete(k); } }
@@ -152,6 +152,13 @@ const ComicBook = (function () {
     const i = await openPic(file), k = Math.min(1, 2400 / Math.max(i.width, i.height)), c = canvas(i.width * k, i.height * k), x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height);
     const b = await jpeg(c, .92), id = p.id + ":" + panel + ":" + Date.now().toString(36); await inDb("readwrite", s => s.put(b, id)); return id;
   }
+  const keepBlob = (id, blob) => inDb("readwrite", s => s.put(blob, id)).then(() => id), blobOf = id => inDb("readonly", s => s.get(id));
+  /** What the painter works from: one panel as drawn, without its words, and one character alone on white. */
+  async function rough(p, g) {
+    await ready(); const book = Object.assign({}, p.book, { look: "clean", panels: Object.assign({}, (p.book || {}).panels, { [g.id]: Object.assign({}, get(p, "panels", g.id), { pic: undefined, painted: undefined }) }) });
+    return panelArt(Object.assign({}, p, { book }), { id: g.id, pn: g.pn, box: g.box, q: g.q, scene: g.scene, strip: g.strip }, Math.min(2, 1280 / Math.max(g.box.w, g.box.h)));
+  }
+  async function alone(p, name) { const f = await figurePic(p, name, "calm", 1500), c = canvas(768, 1024), x = c.getContext("2d"), h = 960, w = h * f.width / f.height; x.fillStyle = "#fff"; x.fillRect(0, 0, 768, 1024); x.imageSmoothingQuality = "high"; x.drawImage(f, 384 - w / 2, 48, w, h); return c; }
   function forget(pid) { inDb("readwrite", s => s.delete(IDBKeyRange.bound(pid + ":", pid + ":\uffff"))).catch(() => {}); }
 
   // ============================================================
@@ -198,15 +205,23 @@ const ComicBook = (function () {
   const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   const inside = (q, x, y) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if (q[i][1] > y !== q[j][1] > y && x < (q[j][0] - q[i][0]) * (y - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c; };
   /** Finds a clear place for everything that is said: off the faces, near the speaker, in reading order. */
-  function letter(p, g, strip) {
+  function letter(p, g) {       // the people start as big as the panel allows and step back only when their own words would land on a face
     if (g.items) return g.items;
-    const { box } = g, items = itemsOf(p, g), men = cast(p, g), rtl = E.STYLES[p.style].rtl && !strip, way = rtl ? -1 : 1;
-    let best = null;
+    if (!g.cast) { let best = null;       // judged on where the words would go by themselves, so moving a bubble never changes anyone's size
+      for (const size of [1, .9, .81, .73, .66]) { const men = stand(p, g, size), t = lettering(p, g, men, true); if (!best || t.bad < best.bad - .02) best = Object.assign(t, { men }); if (t.bad < .04 || !men.length) break; }
+      g.cast = best.men; if (!best.moved) return g.items = best.items;
+    }
+    return g.items = lettering(p, g, g.cast).items;
+  }
+  function lettering(p, g, men, auto) {
+    const { box, strip } = g, items = itemsOf(p, g), rtl = E.STYLES[p.style].rtl && !strip, way = rtl ? -1 : 1;
+    let best = null, moved = false;
     for (const shrink of [1, .92, .84, .76, .68]) {
       const done = []; let bad = 0;
       items.forEach((it0, n) => {
         const it = measure(p, Object.assign({}, it0), box, shrink, strip), own = get(p, "words", it.id), who = men.find(m => m.name === it.b.who);
-        if (own.x !== undefined) { it.x = box.x + own.x * box.w; it.y = box.y + own.y * box.h; done.push(it); return; }
+        if (own.x !== undefined) moved = true;
+        if (own.x !== undefined && !auto) { it.x = box.x + own.x * box.w; it.y = box.y + own.y * box.h; done.push(it); return; }
         const pad = it.t === "line" ? 9 : 7, xa = box.x + it.w / 2 + pad, xb = box.x + box.w - it.w / 2 - pad, ya = box.y + it.h / 2 + pad, yb = box.y + box.h - it.h / 2 - pad; let top = null;
         const before = done.filter(d => d.t === "caption" || d.t === "line").pop();
         for (let i = 0; i <= 12; i++) for (let j = 0; j <= 18; j++) {
@@ -224,7 +239,7 @@ const ComicBook = (function () {
           if (before && it.t === "line") { const lower = y - before.y, along = (x - before.x) * way; if (lower < it.h * .12 && along < (it.w + before.w) * .4) cost += 420; if (lower < -it.h * .3) cost += 300; }
           if (!top || cost < top.cost) top = { x, y, cost, hit };
         }
-        it.x = top.x; it.y = top.y; if (it.t !== "sfx") bad += top.hit; done.push(it);
+        it.x = top.x; it.y = top.y; if (it.t !== "sfx") bad += top.hit + (it.t === "line" && who && top.y > who.mouth.y ? .08 : 0); done.push(it);
       });
       if (!best || bad < best.bad - .02) best = { done, bad }; if (best.bad < .04) break;
     }
@@ -233,7 +248,7 @@ const ComicBook = (function () {
       if (own.tx !== undefined) it.tail = { x: box.x + own.tx * box.w, y: box.y + own.ty * box.h };
       else if (who) { const up = it.y + it.h / 2 < who.head.y + who.head.h * .25, dx = who.mouth.x - it.x, dy = (up ? who.head.y + who.head.h * (it.how === "thinks" ? 0 : .1) : who.mouth.y) - it.y, d = Math.hypot(dx, dy) || 1, rim = 1 / Math.pow(Math.pow(Math.abs(dx / d) / (it.w / 2), 2.7) + Math.pow(Math.abs(dy / d) / (it.h / 2), 2.7), 1 / 2.7), far = clamp((d - rim) * (up ? .86 : .62), it.fs * .9, it.fs * 7); it.tail = d > rim * .7 ? { x: it.x + dx / d * (rim + far), y: it.y + dy / d * (rim + far) } : null; }
     });
-    return g.items = best.done;
+    return { items: best.done, bad: best.bad, moved };
   }
   function balloon(x, it) {       // the outline, around 0,0
     const a = it.w / 2, b = it.h / 2, n = it.how === "shouts" ? 30 : 64; x.beginPath();
@@ -305,7 +320,7 @@ const ComicBook = (function () {
         if (o.blank) { x.font = `500 19px ${PLAIN}`; paper.font = x.font; x.fillStyle = "#8a8794"; x.textAlign = "center"; const l = wrap(E.artNote(p, g.scene, g.pn), g.box.w * .8).slice(0, 5); l.forEach((s, i) => x.fillText(s, g.box.x + g.box.w / 2, g.box.y + g.box.h - 24 - (l.length - 1 - i) * 25)); }
         x.restore(); if (!g.bare) { path(x, g.q); x.strokeStyle = INK; x.lineWidth = st === "comic" ? 5 : 4; x.lineJoin = "miter"; x.stroke(); }
       }
-      pg.panels.forEach(g => { const all = letter(p, g, pg.strip); all.filter(i => i.t === "sfx").concat(all.filter(i => i.t !== "sfx")).forEach(i => { if (i.id !== o.skip) drawItem(x, p, i, pg.strip); }); });
+      pg.panels.forEach(g => { const all = letter(p, g); all.filter(i => i.t === "sfx").concat(all.filter(i => i.t !== "sfx")).forEach(i => { if (i.id !== o.skip) drawItem(x, p, i, pg.strip); }); });
       if (!pg.strip && (p.book || {}).nums !== false) { x.font = `600 21px ${PLAIN}`; x.textAlign = "center"; x.fillStyle = dark ? "#fff" : "#55535f"; x.fillText(String(pg.n), pg.W / 2, pg.H - 24); }
     }
     if (!go()) return false; c.width = t.width; c.height = t.height; c.getContext("2d").drawImage(t, 0, 0); return true;
@@ -381,12 +396,12 @@ const ComicBook = (function () {
   // ---------- Small pictures: the layout and style pickers, and the preview beside the form ----------
   function layThumb(n, i, rtl) { return `<svg viewBox="0 0 70 100" aria-hidden="true">${shape(LAY[n][i], n, [4, 4, 66, 96], 3, 3, rtl, null, .16).map(q => { const m = q.map(([x, y]) => [x, y]); return `<polygon points="${m.map(a => a.map(v => v.toFixed(1)).join()).join(" ")}"/>`; }).join("")}</svg>`; }
   /** One panel of a comic, filling a canvas. */
-  async function drawPanel(c, p, g, w, h, scale, go) { await ready(); g.box = { x: 0, y: 0, w, h }; g.q = [[0, 0], [w, 0], [w, h], [0, h]]; const art = await panelArt(p, g, scale); if (go && !go()) return; c.width = Math.round(w * scale); c.height = Math.round(h * scale); const x = c.getContext("2d"); x.scale(scale, scale); x.drawImage(art, 0, 0, w, h); letter(p, g).forEach(i => drawItem(x, p, i)); }
+  async function drawPanel(c, p, g, w, h, scale, go) { await ready(); g.strip = false; g.box = { x: 0, y: 0, w, h }; g.q = [[0, 0], [w, 0], [w, h], [0, h]]; const art = await panelArt(p, g, scale); if (go && !go()) return; c.width = Math.round(w * scale); c.height = Math.round(h * scale); const x = c.getContext("2d"); x.scale(scale, scale); x.drawImage(art, 0, 0, w, h); letter(p, g).forEach(i => drawItem(x, p, i)); }
   /** A little picture of every art style, from one drawing. */
   async function lookThumbs(p, g, w, h, scale) { const src = Object.assign({}, p, { book: { look: "raw" } }); g.box = { x: 0, y: 0, w, h }; g.q = [[0, 0], [w, 0], [w, h], [0, h]]; delete g.cast; const art = await panelArt(src, g, scale), plain = await panelArt(Object.assign({}, p, { book: {} }), g, scale); return k => { if (k === "clean") return plain; const c = canvas(art.width, art.height); c.getContext("2d").drawImage(art, 0, 0); return L.apply(c, k, scale * 1.35); }; }
 
   /** Passes the reader's choices for a panel or a page from one beat to the next, when the first one is deleted. */
   function hand(p, from, to) { ["panels", "pages"].forEach(k => { const t = (p.book || {})[k]; if (t && t[from]) { if (!t[to]) t[to] = t[from]; delete t[from]; } }); if (p.book && p.book.words) delete p.book.words[from]; }
 
-  return { hand, picture, said, SIZES, FONTS, COVERS, LAY, U, sizeKey, isStrip, get, put, build, letter, cast, draw, drawPanel, lookThumbs, layThumb, layoutOf, make, give, nameOf, addPicture, forget, _zip: zip, _items: itemsOf };
+  return { hand, picture, said, SIZES, FONTS, COVERS, LAY, U, sizeKey, isStrip, get, put, build, letter, cast, draw, drawPanel, lookThumbs, layThumb, layoutOf, make, give, nameOf, addPicture, keepBlob, blobOf, rough, alone, forget, _zip: zip, _items: itemsOf };
 })();

@@ -86,13 +86,13 @@ const ComicMotion = (function () {
   }
 
   // ---------- Where the characters stand. u is the size of one unit of the 100 x 130 figure ----------
-  const STAND = { wide: [0.50, 3.0], full: [0.42, 4.0], medium: [0.42, 5.9], two: [0.43, 5.4], over: [0.42, 5.6], low: [0.40, 6.4], close: [0.38, 7.9] };
+  const STAND = { wide: [0.36, 4.1], full: [0.27, 4.9], medium: [0.31, 7.2], two: [0.33, 6.8], over: [0.32, 7], low: [0.29, 7.6], close: [0.26, 8.8] };
   const grownUp = name => { const c = P.p.cast.find(x => x.name === name) || { name }; return ComicFaces.tall(c, ComicFaces.of(P.p, c), P.look); };
   function places(seg) {
     if (seg.places) return seg.places;
     const who = people(seg), n = who.length, [top, size] = STAND[seg.kind === "panel" ? seg.pn.shot : "wide"], tall = P.H > P.W;
     const grown = who.map(grownUp), lift = size < 5 && grown.some(Boolean) ? 0.06 : 0, near = grown.length && grown.every(Boolean) && size > 5 ? 1.32 : 1;
-    const slot = P.W * (tall ? 0.9 : 0.74) / Math.max(1, n), u = Math.min(size * near * (tall ? 1.2 : 1) * (seg.kind === "panel" ? 1 : 0.9), slot / (near > 1 ? 58 : 74));
+    const slot = P.W * (tall ? 0.94 : 0.86) / Math.max(1, n), u = Math.min(size * near * (tall ? 1.2 : 1) * (seg.kind === "panel" ? 1 : 0.9), slot / (near > 1 ? 58 : 74));
     const head = Math.max(P.H * ((tall ? top + 0.04 : top) - lift), P.H * (0.97 - lift) - 122 * u);
     return seg.places = who.map((name, i) => { const k = P.look === "manga" ? n - 1 - i : i; return { name, u, x: P.W / 2 + (k - (n - 1) / 2) * slot, head, tall: grown[i], hash: E.hash(name) % 997 / 997 }; });
   }
