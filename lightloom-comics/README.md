@@ -8,6 +8,9 @@ as of 24 December 2026. This is not part of BrightSprouts and is not the whole s
 - `comic-faces.js`: the face types (Classic, Toon, Anime, Chibi, Hero), face shapes and anime hair.
 - `site-pages/home.html` is the studio home page (`index.html` one folder above `comics`) and `site-pages/hologram.html`
   is `hologram/index.html`. The home page also loads the comic scripts, so a new script or version number goes in both.
+- Dark studio design (27 December 2026, waiting for approval, NOT live yet): new `style.css`, home page, comic maker layout
+  with a live preview, grown-up figures for Hero and Anime people, and Hero as the starting face for Comics and Motion Comics.
+  It also needs `fonts/instrument-sans.woff2` in `comics/fonts/` and `site-pages/img/` in `img/` at the top of the site.
 - The hologram app is called "Hologram & Animation". Credits are still called "AI holograms".
 - The other files have small changes that connect these to the comic maker.
 

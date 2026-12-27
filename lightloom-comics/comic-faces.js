@@ -8,10 +8,15 @@ const ComicFaces = (function () {
     chibi: { label: "Chibi", blurb: "Tiny, round and cute" }, hero: { label: "Hero", blurb: "Strong brows and jaw" } };
   const SHAPES = { round: "Round", oval: "Oval", heart: "Heart", square: "Square", long: "Long" };
   const MATCH = { comic: "toon", anime: "anime", manga: "anime", webtoon: "anime", motion: "toon", kids: "chibi" };   // what suits each type of comic
+  const START = { ...MATCH, comic: "hero", motion: "hero" };   // what a new comic starts with; MATCH stays for comics already saved
   const IRIS = [["#2456b8", "#6fb7ff"], ["#1f7a4d", "#7fe0a2"], ["#7a3fb0", "#d3a0ff"], ["#a3521c", "#ffb45e"], ["#b02a55", "#ff91b0"], ["#0f7d86", "#74e4e2"], ["#5a3a24", "#c48a5a"]];
 
+  const HUMAN = ["person", "royal", "wizard"];
+  /** People drawn with hero or anime faces get a grown-up build; the others keep the small cartoon body. */
+  const tall = (c, look, style) => (look === "hero" || look === "anime") && HUMAN.includes(c.kind || "person") && style !== "kids";
   /** Which kind of face this character has: their own, or the comic's. Comics from before faces could be chosen stay classic. */
-  function of(p, c) { const f = c.face || (p.faces === "auto" ? MATCH[p.style] : p.faces); return KINDS[f] ? f : "classic"; }
+  function of(p, c) { const start = START[p.style] === "hero" && !HUMAN.includes(c.kind || "person") ? "toon" : START[p.style];   // heroic brows look odd on a rabbit
+    const f = c.face || (p.faces === "auto" ? MATCH[p.style] : p.faces === "match" ? start : p.faces); return KINDS[f] ? f : "classic"; }
 
   const line = (d, w, col) => `<path d="${d}" stroke="${col || K}" stroke-width="${w || 2.4}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
   const oval = (x, y, rx, ry, fill, more) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" ${more || ""}/>`;
@@ -36,7 +41,7 @@ const ComicFaces = (function () {
       const my = o.snout ? y + 18 : y + 20;
       if (!o.snout) s += oval(50, y + 12.5, 7, 5, o.nose, ink(2)) + oval(48, y + 11, 2, 1.2, "#fff", 'opacity=".6"');
       if (act === "talk") return s + shout(my - 1, 9, 9, true);
-      return s + ({ happy: () => shout(my - 2, 14, 10, true) + line(`M${35} ${my - 4} q-1 2 0.5 3`.replace(".500", ".5"), 2) + line(`M65 ${my - 4} q1 2 -0.5 3`, 2), sad: () => line(`M40 ${my + 5} Q50 ${my - 3} 60 ${my + 5}`, 2.6) + drop(70, y + 9, 0.9), angry: () => `<path d="M39 ${my} h22 v6 h-22z" fill="#fff" ${ink(2)}/>` + line(`M39 ${my + 3} h22 M44.5 ${my} v6 M50 ${my} v6 M55.5 ${my} v6`, 1.2),
+      return s + ({ happy: () => shout(my - 2, 14, 10, true) + line(`M${35} ${my - 4} q-1 2 0.5 3`.replace(".5", ".5"), 2) + line(`M65 ${my - 4} q1 2 -0.5 3`, 2), sad: () => line(`M40 ${my + 5} Q50 ${my - 3} 60 ${my + 5}`, 2.6) + drop(70, y + 9, 0.9), angry: () => `<path d="M39 ${my} h22 v6 h-22z" fill="#fff" ${ink(2)}/>` + line(`M39 ${my + 3} h22 M44.5 ${my} v6 M50 ${my} v6 M55.5 ${my} v6`, 1.2),
         surprised: () => oval(50, my + 3.5, 5, 6.5, "#8f2438", ink(2)) + oval(50, my + 7, 3, 2, "#ff8fa0"), scared: () => `<path d="M38 ${my + 2} q3 -4 6 0 t6 0 t6 0 t6 0 v4 q-3 4 -6 0 t-6 0 t-6 0 t-6 0z" fill="#fff" ${ink(1.8)}/>` + drop(76, y - 22, 1), determined: () => line(`M41 ${my + 1} Q53 ${my + 6} 61 ${my - 3}`, 2.8) }[m] || (() => line(`M38 ${my - 1} Q50 ${my + 8} 62 ${my - 1}`, 2.6) + line(`M36.5 ${my - 2.5} l3 2 M63.5 ${my - 2.5} l-3 2`, 2)))();
     },
     anime(m, y, act, o) {
@@ -105,5 +110,21 @@ const ComicFaces = (function () {
   const shade = hex => "#" + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.86).toString(16).padStart(2, "0")).join("");
   /** The eyes, nose and mouth. y is the height of the eyes; snout is true for animals, which have their own nose. */
   function draw(kind, mood, y, act, o) { return FACE[kind](mood, y, act, { skin: o.skin, human: o.human, snout: o.snout, iris: IRIS[(o.h >>> 14) % IRIS.length], nose: o.human ? shade(o.skin) : o.skin, brow: kind !== "toon" && o.human && o.hair ? shade(shade(o.hair)) : K }); }
-  return { KINDS, SHAPES, MATCH, of, head, ears, hair, draw };
+  /** The grown-up body, 100 x 130 like the rest. The head is drawn separately, at two thirds of its usual size. */
+  function body(h, wear, skin) {
+    const s = `stroke="${K}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"`, p = (d, f) => `<path d="${d}" fill="${f}" ${s}/>`, v = (h >>> 20) % 4;
+    const legs = ["#2b2e45", "#3a3346", "#26364a", "#443a36"][(h >>> 22) % 4], under = ["#f1eee8", "#22222f", "#c9cede", "#f1eee8"][(h >>> 24) % 4], dark = shade(wear), hem = v === 2 ? 102 : 88;
+    const arms = both(d => { const x = a => 50 + d * a; return p(`M${x(16)} 55 Q${x(23)} 57 ${x(25)} 70 L${x(27)} 88 Q${x(24)} 91 ${x(20.5)} 89 L${x(15)} 68Z`, wear) + `<path d="M${x(26.6)} 89 q${d * 1.4} 5 ${-d * 1.6} 7.5 q${-d * 3.6} .8 ${-d * 4} -3 l${d * 0.4} -4.5z" fill="${skin}" ${s}/>`; });
+    const shoes = both(d => p(`M${50 + d * 3.5} 123 h${d * 8} q${d * 5} .6 ${d * 5} 4.5 h${-d * 13}z`, "#1c1b29"));
+    let t = p("M38 84 L37 124 H47.5 L50 96 L52.5 124 H63 L62 84Z", legs) + shoes + `<path d="M45 40 h10 v13 q-5 5 -10 0z" fill="${skin}" ${s}/><path d="M45 47 q5 4 10 0 v3 q-5 4 -10 0z" fill="${K}" opacity=".22"/>` + arms;
+    const shell = p(`M44 50.5 L33.5 55 Q31.5 57 32.5 62 L36 78 L${v === 2 ? 32 : 35} ${hem} Q50 ${hem + 3} ${v === 2 ? 68 : 65} ${hem} L64 78 L67.5 62 Q68.5 57 66.5 55 L56 50.5 Q50 57 44 50.5Z`, wear);
+    t += shell;
+    if (v === 0) t += p("M45 51 L50 58 L55 51 L54.5 89.5 H45.5Z", under) + p("M44 50 L40 55 L47 70 L50 59Z", dark) + p("M56 50 L60 55 L53 70 L50 59Z", dark);                   // open jacket
+    if (v === 1) t += p("M42 50 Q40 57 50 62 Q60 57 58 50 Q50 58 42 50Z", dark) + line("M47 61 v8 M53 61 v8", 1.2, "#fff") + line("M41 76 h18 l3 9 M41 76 l-3 9", 1.3);                       // hoodie
+    if (v === 2) t += p("M44 50 L38 54 L45 66 L50 58Z", dark) + p("M56 50 L62 54 L55 66 L50 58Z", dark) + line("M50 58 V103", 1.4) + p("M35.5 77 H64.5 V82 H35.5Z", "#2a2230") + `<rect x="47.5" y="76" width="5" height="7" rx="1" fill="#d8b25a"/>`;   // long coat
+    if (v === 3) t += p("M43.5 50.5 Q50 59 56.5 50.5 L58 53 Q50 63 42 53Z", dark) + line("M36 64 L64 64 M36.5 68 L63.5 68", 2.2, under);                                                 // striped jumper
+    // one light, from the upper left: the far side of everything falls into shadow
+    return t + `<path d="M56 52 L66.5 55 Q68.5 57 67.5 62 L64 78 L${v === 2 ? 68 : 65} ${hem} Q60 ${hem + 2} 56 ${hem + 2} Q61 70 56 52Z M66 55 Q73 57 75 70 L77 88 Q75 90 73 90 L69 70Z M57 ${hem + 2} L58 124 H63 L62.5 ${hem + 1}Z" fill="#14122c" opacity=".24"/>`;
+  }
+  return { KINDS, SHAPES, MATCH, START, of, tall, body, head, ears, hair, draw };
 })();

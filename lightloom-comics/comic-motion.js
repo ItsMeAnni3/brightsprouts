@@ -70,7 +70,7 @@ const ComicMotion = (function () {
   function scenePic(seg) {
     const s = seg.scene, pn = seg.pn || { shot: "wide", mood: "calm" }, w = Math.round(P.W * OVER), h = Math.round(P.H * OVER);
     return art(["b", s.place, s.time, isPlain(pn) ? pn.mood : "", w].join("|"), () => {
-      const inner = ComicStudio._draw.background(s, pn, true).replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+      const inner = ComicStudio._draw.background(s, pn, true, P.look).replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
       return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice">${grey(P.look, inner)}</svg>`; }, w, h);
   }
   const people = seg => seg.kind === "panel" ? seg.pn.who : P.p.cast.slice(0, 3).map(c => c.name);
@@ -83,12 +83,14 @@ const ComicMotion = (function () {
 
   // ---------- Where the characters stand. u is the size of one unit of the 100 x 130 figure ----------
   const STAND = { wide: [0.50, 3.0], full: [0.42, 4.0], medium: [0.42, 5.9], two: [0.43, 5.4], over: [0.42, 5.6], low: [0.40, 6.4], close: [0.38, 7.9] };
+  const grownUp = name => { const c = P.p.cast.find(x => x.name === name) || { name }; return ComicFaces.tall(c, ComicFaces.of(P.p, c), P.look); };
   function places(seg) {
     if (seg.places) return seg.places;
     const who = people(seg), n = who.length, [top, size] = STAND[seg.kind === "panel" ? seg.pn.shot : "wide"], tall = P.H > P.W;
-    const slot = P.W * (tall ? 0.9 : 0.74) / Math.max(1, n), u = Math.min(size * (tall ? 1.2 : 1) * (seg.kind === "panel" ? 1 : 0.9), slot / 74);
-    const head = Math.max(P.H * (tall ? top + 0.04 : top), P.H * 0.97 - 122 * u);
-    return seg.places = who.map((name, i) => { const k = P.look === "manga" ? n - 1 - i : i; return { name, u, x: P.W / 2 + (k - (n - 1) / 2) * slot, head, hash: E.hash(name) % 997 / 997 }; });
+    const grown = who.map(grownUp), lift = size < 5 && grown.some(Boolean) ? 0.06 : 0, near = grown.length && grown.every(Boolean) && size > 5 ? 1.32 : 1;
+    const slot = P.W * (tall ? 0.9 : 0.74) / Math.max(1, n), u = Math.min(size * near * (tall ? 1.2 : 1) * (seg.kind === "panel" ? 1 : 0.9), slot / (near > 1 ? 58 : 74));
+    const head = Math.max(P.H * ((tall ? top + 0.04 : top) - lift), P.H * (0.97 - lift) - 122 * u);
+    return seg.places = who.map((name, i) => { const k = P.look === "manga" ? n - 1 - i : i; return { name, u, x: P.W / 2 + (k - (n - 1) / 2) * slot, head, tall: grown[i], hash: E.hash(name) % 997 / 997 }; });
   }
 
   // ---------- The camera ----------
@@ -195,11 +197,11 @@ const ComicMotion = (function () {
   function write(x, f, cx, top) { f.lines.forEach((l, i) => x.fillText(l, cx, top + (i + 0.5) * f.s * 1.22)); }
   function drawBubble(x, seg, q, lt, cam) {
     const W = P.W, H = P.H, tall = H > W, who = places(seg).find(f => f.name === q.who), st = P.look, k = pop((lt - q.a) / 0.26); if (k <= 0) return;
-    const kind = who && (P.p.cast.find(c => c.name === who.name) || {}).kind, crown = { rabbit: -20, wizard: -14, dragon: -4, robot: -10, alien: -10 }[kind] || (kind && kind !== "person" ? 0 : 9);
+    const kind = who && (P.p.cast.find(c => c.name === who.name) || {}).kind, top = { rabbit: -20, wizard: -14, dragon: -4, robot: -10, alien: -10 }[kind] || (kind && kind !== "person" ? 0 : 9), crown = who && who.tall ? (top + 10) * 0.66 - 10 : top;
     const headTop = who ? H / 2 + (who.head + crown * who.u - H / 2) * 1.08 : H * 0.42, room = Math.max(H * 0.2, headTop - 130);
     const font = s => `${q.how === "thinks" ? "italic " : ""}700 ${s}px ${BUBBLE}`, text = st === "comic" ? q.text.toUpperCase() : q.text;
     const f = fit(x, q, text, font, q.how === "shouts" ? 48 : q.how === "whispers" ? 34 : 42, 22, W * (tall ? 0.7 : 0.52), room);
-    const edge = q.how === "shouts" ? 1.16 : 1, bw = Math.max(110, f.w + 64), bh = f.h + 40, hx = who ? W / 2 + (who.x - W / 2) * cam.z + cam.x : W / 2, hy = who ? H / 2 + (who.head + 14 * who.u - H / 2) * cam.z + cam.y : 0;
+    const edge = q.how === "shouts" ? 1.16 : 1, bw = Math.max(110, f.w + 64), bh = f.h + 40, hx = who ? W / 2 + (who.x - W / 2) * cam.z + cam.x : W / 2, hy = who ? H / 2 + (who.head + (who.tall ? 8 : 14) * who.u - H / 2) * cam.z + cam.y : 0;
     const side = who && !tall && places(seg).length === 1 ? (seg.sceneNo % 2 ? -1 : 1) * W * 0.12 : 0;
     const cx = clamp((who ? who.x : W / 2) + side, bw * edge / 2 + 34, W - bw * edge / 2 - 34), cy = Math.max(34 + bh * edge / 2, headTop - 52 - bh * edge / 2);
     x.save(); x.translate(cx, cy); x.scale(k, k); x.lineJoin = "round"; x.fillStyle = "#fff"; x.strokeStyle = INK; x.lineWidth = q.how === "shouts" ? 7 : 5;

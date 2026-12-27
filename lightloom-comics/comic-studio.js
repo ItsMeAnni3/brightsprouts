@@ -5,13 +5,13 @@
 const ComicStudio = (function () {
   "use strict";
   const E = ComicEngine, F = ComicFaces, KEY = "ll_comics", DRAFT = "ll_draft", DRAFTED = ["src", "style", "faces", "length", "idea", "hero", "friend", "genre", "value", "paste", "pasteTitle", "fileName", "readAs"], KEEP = 60, MAX_TEXT = 200000;
-  const ui = { src: "book", style: "comic", faces: "auto", length: "medium", idea: "", hero: "", friend: "", genre: "", value: "", paste: "", pasteTitle: "", fileName: "", readAs: "", fileMsg: "", reading: false, micAsk: "", micMsg: "", micOk: false,
+  const ui = { src: "book", style: "comic", faces: "match", length: "medium", idea: "", hero: "", friend: "", genre: "", value: "", paste: "", pasteTitle: "", fileName: "", readAs: "", fileMsg: "", reading: false, micAsk: "", micMsg: "", micOk: false,
     book: "", chapter: 0, chapters: null, bookData: null, bookMsg: "", msg: "", open: null, tab: "pages", edit: false, blank: false, sure: false, ai: null, busy: false };
   const AGREED = "ll_ai_agreed", agreed = () => { try { return !!localStorage.getItem(AGREED); } catch (e) { return !!ui.agreed; } };
   if (document.querySelector("main#app") && !SETTINGS.preview) fetch("api/story.php").then(x => x.json()).then(x => { ui.ai = !!x.ready; }).catch(() => { ui.ai = false; }).then(() => { if (!ui.open && ui.src === "idea" && !ui.busy) render(); });
   try { const d = JSON.parse(localStorage.getItem(DRAFT)); DRAFTED.forEach(k => { if (d && k in d) ui[k] = d[k]; }); if (d && d.from === "paste" && d.src === "book") ui.src = "own"; } catch (e) { /* no draft */ }
   if (!E.STYLES[ui.style]) ui.style = "comic";
-  if (!F.KINDS[ui.faces]) ui.faces = "auto";
+  if (!F.KINDS[ui.faces]) ui.faces = "match";
   const keepDraft = () => { try { localStorage.setItem(DRAFT, JSON.stringify(Object.fromEntries(DRAFTED.map(k => [k, ui[k]])))); } catch (e) { /* full or private */ } };
 
   const STARTERS = [
@@ -69,10 +69,13 @@ const ComicStudio = (function () {
     if (act === "talk") m = `<ellipse cx="50" cy="${y + 13}" rx="6.5" ry="5.5" fill="#8f2438" stroke="${k}" stroke-width="1.8"/><path d="M45.5 ${y + 15.5} q4.5 -3 9 0 q-4.5 4.5 -9 0z" fill="#ff8fa0"/>`;
     return e + m + x;
   }
+  // Quieter colours for the grown-up hero look
+  const HAIR_HERO = ["#241f2b", "#4a2f25", "#7c4327", "#b98a4e", "#8a8794", "#2c2a45", "#5c2b2b"], WEAR_HERO = ["#35538a", "#8b3546", "#3e6b62", "#6a5488", "#a8693a", "#46505f", "#b08a3c", "#7a3d63"];
   // One little full-length figure in a 100 x 130 box. Panels zoom in on it for close-ups.
   function figure(c, mood, style, act, look) {
     const h = E.hash(c.name || "?"), o = 'stroke="#2d2a4a" stroke-width="2" stroke-linejoin="round"';
-    const hair = HAIR[h % HAIR.length], wear = WEAR[(h >>> 4) % WEAR.length], k = c.kind || "person";
+    const k = c.kind || "person", grown = look === "hero" && F.tall(c, look, style), HR = grown ? HAIR_HERO : HAIR, WR = grown ? WEAR_HERO : WEAR;
+    const hair = HR[h % HR.length], wear = WR[(h >>> 4) % WR.length];
     const human = k === "person" || k === "royal" || k === "wizard", skin = human ? SKIN[(h >>> 8) % SKIN.length] : FUR[k] || "#ddd";
     const big = style !== "kids", y = 44, own = F.KINDS[look] && look !== "classic", manes = look === "anime" || look === "chibi";
     let back = "", top = "", nose = "";
@@ -86,6 +89,7 @@ const ComicStudio = (function () {
         : `<path d="M20 46 Q16 8 50 9 Q84 8 80 46 Q74 30 66 30 L62 36 L54 28 L46 36 L38 28 L32 34 Q25 32 20 46Z" fill="${hair}" ${o}/>`;
       if (manes) { const m = F.hair(v, hair); back = m.back; top = m.front; }
       if (own) back += F.ears(look, skin);
+      if (grown) top += `<path d="M30 20 Q44 11 60 14 L57 18 Q44 16 33 24Z" fill="#fff" opacity=".2"/><path d="M66 13 Q82 20 80 44 Q76 32 68 29Z" fill="#14122c" opacity=".25"/>`;
       if (k === "royal") top += `<path d="M32 14 L34 -2 L43 8 L50 -5 L57 8 L66 -2 L68 14 Z" fill="#ffd166" ${o}/>`;
       if (k === "wizard") top += `<path d="M18 22 Q50 12 82 22 L66 14 Q60 -4 68 -14 Q46 -10 36 14 Z" fill="#5d3fa0" ${o}/><circle cx="52" cy="4" r="3" fill="#ffd166"/>`;
     }
@@ -106,6 +110,10 @@ const ComicStudio = (function () {
     const head = own && human ? F.head(look, c, h, skin) : k === "robot" ? `<rect x="22" y="13" width="56" height="56" rx="12" fill="${skin}" ${o}/>` : `<ellipse cx="50" cy="42" rx="30" ry="29" fill="${skin}" ${o}/>`;
     const body = k === "ghost" ? `<path d="M26 58 Q22 100 18 122 q8 -8 16 0 q8 8 16 0 q8 -8 16 0 q8 6 16 0 Q78 100 74 58 Z" fill="${skin}" ${o}/>`
       : `<path d="M41 98 V122 M59 98 V122" stroke="#2d2a4a" stroke-width="9" stroke-linecap="round"/><path d="M34 74 Q18 86 20 98 M66 74 Q82 86 80 98" stroke="${human ? wear : skin}" stroke-width="9" stroke-linecap="round" fill="none"/><path d="M34 68 Q50 62 66 68 L72 104 Q50 110 28 104 Z" fill="${wear}" ${o}/><path d="M38 70 q12 8 24 0" fill="none" stroke="#fff" stroke-width="3"/>`;
+    if (own && F.tall(c, look, style)) {      // a smaller head on a full-size body; hair behind goes under the shoulders
+      const up = s => `<g transform="translate(17 0) scale(.66)">${s}</g>`;
+      return up(back) + F.body(h, wear, skin) + up(head + top + F.draw(look, mood, y, act, { skin, human, hair, snout: false, h }));
+    }
     return back + body + head + (nose ? nose : "") + top + (own ? F.draw(look, mood, nose ? y - 5 : y, act, { skin, human, hair: human ? hair : "", snout: !!nose, h }) : face(mood, big, nose ? y - 4 : y, act));
   }
 
@@ -130,14 +138,19 @@ const ComicStudio = (function () {
     field: () => sky("#d3ecff", "#d3ecff") + cloud(80, 44) + cloud(236, 34) + `<path d="M0 134 Q90 94 180 130 Q250 154 320 116 V200 H0 Z" fill="#a8dd9c"/><path d="M0 168 Q120 140 320 170 V200 H0 Z" fill="#86c97e"/>`
   };
   const ACTION = Array.from({ length: 40 }, (_, i) => { const a = i / 40 * Math.PI * 2, b = a + .035, r = 78 + (i * 37) % 34; return `<path d="M${160 + Math.cos(a) * r} ${100 + Math.sin(a) * r * .72} L${160 + Math.cos(a - .02) * 330} ${100 + Math.sin(a - .02) * 330} L${160 + Math.cos(b) * 330} ${100 + Math.sin(b) * 330} Z"/>`; }).join("");
-  function background(scene, pn, bare) {
+  function background(scene, pn, bare, st) {
     const f = BG[scene.place] || BG.field, night = scene.time === "NIGHT" && scene.place !== "space", eve = scene.time === "EVENING";
     const plain = pn.shot === "close" && pn.mood !== "calm";
     const tint = { scared: "#8fa6d6", sad: "#b9c5dc", angry: "#ff9d8a", surprised: "#ffe9a0", happy: "#ffe08a", determined: "#ffc07a" }[pn.mood];
-    return `<svg class="cs-bg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${plain ? `<rect width="320" height="200" fill="${tint}"/>` : f()}
-      ${!plain && night ? '<rect width="320" height="200" fill="#1d2560" opacity=".5"/><circle cx="276" cy="32" r="13" fill="#fff4c4"/>' : ""}${!plain && eve ? '<rect width="320" height="200" fill="#ff8a4c" opacity=".2"/>' : ""}
+    return `<svg class="cs-bg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${LIGHT}${plain ? `<rect width="320" height="200" fill="${tint}"/>` : f()}
+      ${!plain && night ? '<rect width="320" height="200" fill="url(#cs-moon)"/>' + (["home", "school", "shop", "castle", "cave"].includes(scene.place) ? "" : '<circle cx="276" cy="32" r="24" fill="#fff4c4" opacity=".14"/><circle cx="276" cy="32" r="12" fill="#fff4c4"/>') : ""}${!plain && eve ? '<rect width="320" height="200" fill="url(#cs-dusk)"/>' : ""}
+      ${st === "kids" ? "" : `${plain || night ? "" : '<rect width="320" height="200" fill="url(#cs-lit)"/>'}${!plain && (night || eve) ? "" : '<rect width="320" height="200" fill="url(#cs-dim)"/>'}`}
       ${!bare && (plain || pn.shot === "full") ? `<g fill="${plain ? "#fff" : "#2d2a4a"}" opacity="${plain ? .55 : .3}">${ACTION}</g>` : ""}</svg>`;
   }
+  // One light over every scene, so flat shapes sit in the same evening air: bright from the upper left, dark at the feet
+  const LIGHT = `<defs><radialGradient id="cs-lit" cx=".28" cy="0" r="1.05"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="cs-dim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#231a4d" stop-opacity=".12"/><stop offset=".55" stop-color="#231a4d" stop-opacity=".16"/><stop offset="1" stop-color="#150f36" stop-opacity=".5"/></linearGradient><linearGradient id="cs-moon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1238" stop-opacity=".82"/><stop offset=".7" stop-color="#26348a" stop-opacity=".42"/><stop offset="1" stop-color="#0d1030" stop-opacity=".7"/></linearGradient><linearGradient id="cs-dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b2a6e" stop-opacity=".5"/><stop offset=".55" stop-color="#ff7a48" stop-opacity=".36"/><stop offset="1" stop-color="#2a1440" stop-opacity=".45"/></linearGradient></defs>`;
+  const CROP_TALL = { wide: "0 -14 100 144", full: "0 -14 100 144", medium: "12 -12 76 98", two: "12 -12 76 98", over: "12 -12 76 98", low: "12 -12 76 98", close: "20 -8 60 70" };
+  const crop = (shot, c, look, st) => (F.tall(c, look, st) ? CROP_TALL : CROP)[shot];
   const CROP = { wide: "0 -22 100 148", full: "0 -22 100 148", medium: "4 -22 92 118", two: "4 -22 92 118", over: "4 -22 92 118", low: "4 -22 92 118", close: "10 -20 80 96" };
 
   // ============================================================
@@ -150,35 +163,46 @@ const ComicStudio = (function () {
 
   // A tiny panel drawn in each style, so the choice shows itself.
   function sample(k) {
-    const c = { name: "Mina", kind: "person", look: "" }, d = { name: "Ember", kind: "dragon", look: "" };
+    const c = { name: k === "motion" ? "Idris" : "Ada", kind: "person", look: "" }, d = { name: "Ember", kind: "dragon", look: "" };
     const mood = { motion: "happy", comic: "determined", anime: "surprised", manga: "angry", webtoon: "sad", kids: "happy" }[k], place = { motion: "castle", comic: "city", anime: "space", manga: "school", webtoon: "forest", kids: "field" }[k];
     const pn = { shot: k === "comic" || k === "manga" ? "full" : "medium", mood: "calm" };
-    return `<span class="sample cs-${E.artStyle(k)} ${k === "motion" ? "sample-motion" : ""}" aria-hidden="true"><span class="cs-art">${background({ place, time: k === "webtoon" ? "EVENING" : "DAY" }, pn)}</span><svg viewBox="4 -22 92 118">${figure(k === "kids" ? d : c, mood, k, "", F.MATCH[k])}</svg>${k === "motion" ? `<i class="sample-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></i>` : ""}</span>`;
+    return `<span class="sample cs-${E.artStyle(k)} ${k === "motion" ? "sample-motion" : ""}" aria-hidden="true"><span class="cs-art">${background({ place, time: SHOW[k][1] }, pn, false, k)}</span><svg viewBox="${crop("medium", k === "kids" ? d : c, F.START[k], k)}">${figure(k === "kids" ? d : c, mood, k, "", F.START[k])}</svg>${k === "motion" ? `<i class="sample-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></i>` : ""}</span>`;
+  }
+  const SHOW = { comic: ["city", "NIGHT", "determined"], anime: ["space", "DAY", "surprised"], manga: ["school", "DAY", "angry"], webtoon: ["forest", "EVENING", "calm"], motion: ["castle", "EVENING", "determined"], kids: ["field", "DAY", "happy"] };
+  const SAY = { comic: ["Midnight, on the roof of the old exchange.", "It's moving again.", "Then so are we."], anime: ["Cut 1. The signal comes back.", "Did you hear that?", "It knows our names..."], manga: ["The day before the final.", "You had one job!", "And I did it."], webtoon: ["The last evening of summer.", "You came back.", "I said I would."], motion: ["The great hall, at dusk.", "They're at the gate.", "Then we open it."], kids: ["One sunny morning...", "Look what I found!", "Is it a map?"] };
+  function showcase(k, faces) {
+    const kid = k === "kids", [place, time, mood] = SHOW[k], pn = { shot: "two", mood }, art = E.artStyle(k), say = SAY[k];
+    const cast = kid ? [{ name: "Ember", kind: "dragon" }, { name: "Pip", kind: "cat" }] : [{ name: "Ada", kind: "person" }, { name: "Idris", kind: "person" }];
+    const figs = cast.map(c => { const look = F.of({ style: k, faces: faces || "match" }, c); return `<div class="cs-fig"><svg viewBox="${crop("two", c, look, k)}">${figure(c, mood, k, "", look)}</svg></div>`; });
+    return `<div class="show cs-${art}" aria-hidden="true"><div class="cs-panel cs-sh-two"><div class="cs-art">${background({ place, time }, pn, false, k)}</div><div class="cs-words"><p class="cs-cap">${say[0]}</p><p class="cs-bub cs-b-says">${say[1]}</p><p class="cs-bub cs-b-says cs-b2">${say[2]}</p></div><div class="cs-figs">${figs.join("")}</div></div>${k === "motion" ? `<i class="sample-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></i>` : ""}</div>`;
   }
   // What kind of faces: the same person drawn each way
   function facesHtml() {
-    const cur = ui.faces === "auto" ? F.MATCH[ui.style] : ui.faces, who = { name: "Mina", kind: "person" };
-    return `<section><h2>Choose the faces</h2><div class="cs-faces">${Object.keys(F.KINDS).map(k => `<button class="cs-face ${cur === k ? "on" : ""}" aria-pressed="${cur === k}" onclick="ComicStudio.pick('faces','${k}')"><svg viewBox="8 -12 84 92" aria-hidden="true">${figure(who, "calm", ui.style, "", k)}</svg><b>${F.KINDS[k].label}</b><span>${F.KINDS[k].blurb}</span></button>`).join("")}</div>
+    const cur = ui.faces === "match" ? F.START[ui.style] : ui.faces, who = { name: "Ada", kind: "person" };
+    return `<section><h2>Faces</h2><div class="cs-faces">${Object.keys(F.KINDS).map(k => `<button class="cs-face ${cur === k ? "on" : ""}" aria-pressed="${cur === k}" onclick="ComicStudio.pick('faces','${k}')"><svg viewBox="${F.tall(who, k, "comic") ? "20 -8 60 66" : "8 -12 84 92"}" aria-hidden="true">${figure(who, "calm", "comic", "", k)}</svg><b>${F.KINDS[k].label}</b><span>${F.KINDS[k].blurb}</span></button>`).join("")}</div>
     <p class="cs-hint">You can change this later, for the whole comic or for one character.</p></section>`;
   }
   function formHtml() {
     const l = left(), list = load(), ai = ui.src === "idea", own = ui.src === "own";
     const tile = (k, name, text) => `<button class="src src-${k} ${ui.src === k ? "on" : ""}" aria-pressed="${ui.src === k}" onclick="ComicStudio.src('${k}')"><b>${name}</b><span>${text}</span></button>`;
-    return `<h1>What shall we make?</h1>
+    const what = { comic: "comic", anime: "anime", manga: "manga", webtoon: "webtoon", motion: "motion comic", kids: "kids' comic" }[ui.style], face = F.KINDS[ui.faces === "match" ? F.START[ui.style] : ui.faces].label;
+    return `<div class="studio"><div class="ctl"><h1>New comic</h1>
     <p class="lede">${paying() ? (l ? `You have <b>${l} ${l === 1 ? "comic" : "comics"}</b> left.` : `You have used all your comics for this month.`) + ` <a href="#account">See your account</a>` : l ? `You have <b>${l} free ${l === 1 ? "comic" : "comics"}</b> left on this device.` : `You have used your ${SETTINGS.freeComics} free comics. <a href="#plans">See Premium</a>`}</p>
-    <section><h2>Start from</h2><div class="srcs">
+    <section><h2>Story</h2><div class="srcs">
       ${tile("book", "Book", "Pick one of " + PD_BOOKS.length + " classics.")}
       ${tile("idea", "AI generated", "Type or say one sentence and get a whole new story.")}
       ${tile("own", "My own", "Upload, paste or speak a script or story.")}</div></section>
-    <section><h2>Choose a type</h2><div class="cs-styles">${Object.keys(E.STYLES).map(k => { const s = E.STYLES[k]; return `<button class="cs-style ${ui.style === k ? "on" : ""}" aria-pressed="${ui.style === k}" onclick="ComicStudio.pick('style','${k}')">${sample(k)}<b>${s.label}</b><span>${s.blurb}</span></button>`; }).join("")}</div></section>
+    <section><h2>Type</h2><div class="cs-styles">${Object.keys(E.STYLES).map(k => { const s = E.STYLES[k]; return `<button class="cs-style ${ui.style === k ? "on" : ""}" aria-pressed="${ui.style === k}" onclick="ComicStudio.pick('style','${k}')">${sample(k)}<b>${s.label}</b><span>${s.blurb}</span></button>`; }).join("")}</div></section>
     ${facesHtml()}
     <section><h2>${ai ? "Your idea" : own ? "Your script or story" : "Your book"}</h2>${ai ? ideaForm() : own ? ownForm() : bookForm()}</section>
-    <section><h2>How long?</h2><div class="tabs">${Object.keys(E.LENGTHS).map(k => `<button class="${ui.length === k ? "active" : ""}" aria-pressed="${ui.length === k}" onclick="ComicStudio.pick('length','${k}')">${E.LENGTHS[k].label}, ${E.LENGTHS[k].scenes} scenes</button>`).join("")}</div>${own ? `<p class="cs-hint">This is for stories. A script keeps all its own scenes.</p>` : ""}</section>
+    <section><h2>Length</h2><div class="tabs">${Object.keys(E.LENGTHS).map(k => `<button class="${ui.length === k ? "active" : ""}" aria-pressed="${ui.length === k}" onclick="ComicStudio.pick('length','${k}')">${E.LENGTHS[k].label}, ${E.LENGTHS[k].scenes} scenes</button>`).join("")}</div>${own ? `<p class="cs-hint">This is for stories. A script keeps all its own scenes.</p>` : ""}</section>
+    </div><aside class="pv"><div class="pv-in"><h2>Preview</h2>${showcase(ui.style, ui.faces)}
+    <p class="pv-sum"><b>${E.STYLES[ui.style].label}</b> with ${face} faces, ${own && ui.readAs === "script" ? "your own scenes" : E.LENGTHS[ui.length].scenes + " scenes"}</p>
     <div id="cs-msg" role="status">${ui.msg ? `<p class="error-msg">${esc(ui.msg)}</p>` : ""}</div>
-    <button class="btn btn-primary cs-go" ${ui.busy ? "disabled" : ""} onclick="ComicStudio.make()">${ui.busy ? "Writing your story..." : `Make my ${{ comic: "comic", anime: "anime", manga: "manga", webtoon: "webtoon", motion: "motion comic", kids: "kids' comic" }[ui.style]}`}</button>
+    <button class="btn btn-primary cs-go" ${ui.busy ? "disabled" : ""} onclick="ComicStudio.make()">${ui.busy ? "Writing your story..." : `Make my ${what}`}</button>
     ${ai && ui.ai ? `<button class="btn btn-ghost cs-alt" ${ui.busy ? "disabled" : ""} onclick="ComicStudio.make(true)">Use the built-in story builder instead (no AI, nothing is sent)</button>` : ""}
-    <p class="cs-hint">${ai && ui.ai ? "AI stories usually take under a minute. The finished comic is saved only on this device." : own ? "Your file and your words are read on this device and are not uploaded. Only the microphone uses an outside service, run by your browser." : "Everything is made on this device. What you type is not sent anywhere."} <a href="privacy.html">Privacy</a></p>
-    ${list.length ? `<section><h2>My comics</h2><div class="grid">${list.map((p, i) => `<div class="cs-saved"><h3>${esc(p.title)}</h3><p>${E.STYLES[p.style].label}, ${p.scenes.length} ${p.scenes.length === 1 ? "scene" : "scenes"}, ${esc(p.made || "")}</p><button class="btn btn-ghost" onclick="ComicStudio.reopen(${i})">Open</button></div>`).join("")}</div></section>` : ""}`;
+    <p class="cs-hint">${ai && ui.ai ? "AI stories usually take under a minute. The finished comic is saved only on this device." : own ? "Your file and your words are read on this device and are not uploaded. Only the microphone uses an outside service, run by your browser." : "Everything is made on this device. What you type is not sent anywhere."} <a href="privacy.html">Privacy</a></p></div></aside></div>
+    ${list.length ? `<section class="mine"><h2>My comics</h2><div class="grid">${list.map((p, i) => `<div class="cs-saved"><h3>${esc(p.title)}</h3><p>${E.STYLES[p.style].label}, ${p.scenes.length} ${p.scenes.length === 1 ? "scene" : "scenes"}, ${esc(p.made || "")}</p><button class="btn btn-ghost" onclick="ComicStudio.reopen(${i})">Open</button></div>`).join("")}</div></section>` : ""}`;
   }
   // ---------- Microphone ----------
   const MICOK = "ll_mic_agreed", micOk = () => { try { return !!localStorage.getItem(MICOK); } catch (e) { return !!ui.micOk; } };
@@ -232,10 +256,9 @@ const ComicStudio = (function () {
     return `<div class="no-print"><button class="btn btn-ghost btn-sm" onclick="ComicStudio.close()">← Make another</button>
       ${ui.edit ? `<div class="field cs-title"><label for="cs-t">Title</label><input id="cs-t" maxlength="80" value="${esc(p.title)}" oninput="ComicStudio.setTitle(this.value)"></div>` : `<h1 style="margin-top:14px">${esc(p.title)}</h1>`}
       <p class="subtitle">${p.credit ? esc(p.credit) + ". " : ""}${p.from === "ai" ? "Story written by AI from your idea. " : ""}${p.scenes.length} ${p.scenes.length === 1 ? "scene" : "scenes"}, saved on this device.</p>${p.note ? `<p class="cs-note no-print">${esc(p.note)}</p>` : ""}${p.from === "ai" ? `<p class="cs-report no-print">Is something in this story wrong or not suitable? Tell us at <a href="mailto:info@lightloom.studio?subject=A%20problem%20with%20an%20AI%20story">info@lightloom.studio</a>.</p>` : ""}
-      <div class="cs-bar"><span class="cs-lab">Type</span>${Object.keys(E.STYLES).map(k => `<button class="cs-pill ${p.style === k ? "on" : ""}" aria-pressed="${p.style === k}" onclick="ComicStudio.restyle('${k}')">${E.STYLES[k].label}</button>`).join("")}</div>
-      <div class="cs-bar"><span class="cs-lab">Faces</span>${Object.keys(F.KINDS).map(k => { const on = F.of(p, {}) === k; return `<button class="cs-pill ${on ? "on" : ""}" aria-pressed="${on}" onclick="ComicStudio.reface('${k}')">${F.KINDS[k].label}</button>`; }).join("")}</div>
       <div class="tabs cs-tabs">${TABS.map(([k, l]) => `<button class="${ui.tab === k ? "active" : ""}" aria-pressed="${ui.tab === k}" onclick="ComicStudio.tab('${k}')">${esc(l)}</button>`).join("")}</div>
-      <div class="cs-bar">
+      <div class="cs-bar cs-tools"><label class="cs-sel">Type <select id="cs-type" onchange="ComicStudio.restyle(this.value)">${Object.keys(E.STYLES).map(k => opt(k, E.STYLES[k].label, p.style)).join("")}</select></label>
+        <label class="cs-sel">Faces <select id="cs-faces" onchange="ComicStudio.reface(this.value)">${Object.keys(F.KINDS).map(k => opt(k, F.KINDS[k].label, F.of(p, {}))).join("")}</select></label>
         ${canEdit ? `<button class="btn btn-gold btn-sm" onclick="ComicStudio.edit()">${ui.edit ? "Done editing" : "Edit"}</button>` : `<button class="btn btn-gold btn-sm" onclick="ComicStudio.editWords()">Edit the words</button>
           ${watching ? "" : `<button class="btn btn-gold btn-sm" onclick="ComicStudio.tab('motion')">Watch it move</button>
           <button class="btn btn-ghost btn-sm" onclick="ComicStudio.blank()">${ui.blank ? "Show the pictures" : "Empty panels to draw in"}</button>`}`}
@@ -311,9 +334,9 @@ const ComicStudio = (function () {
         ${g.panels.map((pn, i) => {
           const order = pn.who, act = pn.beats.find(b => b.t === "action");
           const figs = order.map(n => { const c = p.cast.find(x => x.name === n) || { name: n }, tag = !seen.has(n); seen.add(n);
-            return `<div class="cs-fig"><svg viewBox="${CROP[pn.shot]}" role="img" aria-label="${esc(n)}, ${pn.mood}">${figure(c, pn.mood, st, "", F.of(p, c))}</svg>${tag ? `<span dir="ltr">${esc(n)}</span>` : ""}</div>`; }).join("");
+            return `<div class="cs-fig"><svg viewBox="${crop(pn.shot, c, F.of(p, c), st)}" role="img" aria-label="${esc(n)}, ${pn.mood}">${figure(c, pn.mood, st, "", F.of(p, c))}</svg>${tag ? `<span dir="ltr">${esc(n)}</span>` : ""}</div>`; }).join("");
           return `<div class="cs-panel cs-sh-${pn.shot}" style="--w:${st === "webtoon" ? 12 : (E.artStyle(st) === "comic" ? LAYOUT_COMIC : LAYOUT)[g.panels.length][i]}">
-            ${ui.blank ? "" : `<div class="cs-art">${background(s, pn)}</div>`}
+            ${ui.blank ? "" : `<div class="cs-art">${background(s, pn, false, st)}</div>`}
             <div class="cs-words">
               ${pn.beats.filter(b => b.t === "caption").map(b => `<p class="cs-cap" dir="ltr">${esc(b.text)}</p>`).join("")}
               ${pn.beats.filter(b => b.t === "line").map((b, k) => `<p class="cs-bub cs-b-${b.how || "says"} ${k % 2 ? "cs-b2" : ""} ${order.indexOf(b.who) < 0 ? "cs-off" : ""}" dir="ltr">${ui.blank ? `<b>${esc(b.who || "?")}</b> ` : ""}${esc(b.text)}</p>`).join("")}
@@ -346,7 +369,7 @@ const ComicStudio = (function () {
   const readBook = slug => fetch("books/" + slug + ".json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
 
   return {
-    view, left, sample, _draw: { figure, background }, showing: () => ui.open && ui.tab === "motion" ? ui.open : null, _ui: ui, _figure: figure, _bg: BG,
+    view, left, sample, showcase, _draw: { figure, background }, showing: () => ui.open && ui.tab === "motion" ? ui.open : null, _ui: ui, _figure: figure, _bg: BG,
     src(k) { ui.src = k; ui.msg = ""; keepDraft(); render(); },
     pick(f, v) { ui[f] = v; ui.msg = ""; keepDraft(); render(); },
     type(f, v) { ui[f] = v; keepDraft(); },

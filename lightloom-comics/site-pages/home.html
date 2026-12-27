@@ -1,33 +1,68 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Light Loom Studio</title>
-<meta name="description" content="Light Loom Studio makes creative apps: a comic maker, and Hologram &amp; Animation, where stories play as glowing 3D scenes."><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="comics/style.css?v=10">
+<meta name="description" content="Light Loom Studio makes creative apps: a comic maker, and Hologram &amp; Animation, where stories play as glowing 3D scenes."><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#09080f">
+<link rel="preload" href="comics/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="comics/style.css?v=11">
 <style>
-.hero{position:relative;overflow:hidden;display:grid;place-items:center;min-height:min(66vh,560px)}
-.hero>svg{position:absolute;inset:0;width:100%;height:100%}
-.hero div{position:relative;background:#fff;border:6px solid var(--ink);padding:clamp(24px,5vw,52px);margin:40px 16px;max-width:600px}
-.hero h1{font-size:clamp(2.4rem,8vw,4.4rem)}.hero p{font-size:1.15rem;margin-top:12px}
-.app{display:grid;grid-template-columns:1fr 1.3fr;gap:clamp(20px,4vw,48px);align-items:center;margin-top:12px}.app h2{font-size:clamp(1.6rem,4vw,2.4rem)}.app .btn{margin-top:20px}
-.app+.app{margin-top:clamp(56px,8vw,88px)}
-.holo{display:block;border:4px solid var(--ink);background:#05040a}.holo img{display:block;width:100%;height:auto}
-.strip{display:grid;grid-template-columns:repeat(6,1fr);border:4px solid var(--ink)}.strip .sample{margin:0;height:220px;border:0;border-left:4px solid var(--ink)}.strip .sample:first-child{border:0}.strip .sample>svg{height:150px}
-.strip .sample-play{top:10px;right:10px;bottom:auto;width:34px;height:34px}.strip .sample-play svg{height:20px;width:20px}
-@media(max-width:760px){.app{grid-template-columns:1fr}.strip .sample{height:150px}.strip .sample>svg{height:96px}}
-@media(max-width:560px){.strip{grid-template-columns:repeat(3,1fr)}.strip .sample:nth-child(4){border-left:0}.strip .sample:nth-child(n+4){border-top:4px solid var(--ink)}}
+main{max-width:none;padding:0}section{margin:0}.in{max-width:1280px;margin:0 auto;padding-inline:max(2.5vw,16px)}
+.hero{position:relative;overflow:hidden;border-bottom:1px solid var(--rule)}.hero canvas{position:absolute;inset:0;width:100%;height:100%}
+.hero .in>div:first-child::before{content:"";position:absolute;z-index:-1;inset:0 45% 0 0;background:linear-gradient(90deg,rgba(9,8,15,.35),rgba(9,8,15,.7) 45%,transparent)}.hero .in{position:relative;z-index:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);gap:clamp(24px,4vw,72px);align-items:center;min-height:min(88vh,800px);padding-block:56px}
+.hero h1{font-size:clamp(3rem,7.4vw,6.2rem);line-height:.96;letter-spacing:-.055em}.hero .lede{font-size:clamp(1.1rem,1.5vw,1.3rem);line-height:1.45;max-width:27em;margin-top:24px;color:#cfcbe2}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}.acts .btn{min-height:50px;padding-inline:24px}.hero .btn:not(.btn-primary){background:rgba(9,8,15,.72)}
+.work{position:relative;aspect-ratio:1/.86}.work>*{position:absolute;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.work .holo{right:0;top:0;width:86%;border:1px solid #4a4468}.work img,.wide img{display:block;width:100%;height:auto}
+.work .show{left:0;bottom:0;width:50%}.work .show+.show{left:auto;right:3%;width:41%;bottom:5%}
+.hero .show .cs-panel{height:clamp(250px,25vw,350px)}.hero .show+.show .cs-panel{height:clamp(220px,21vw,296px)}.hero .show .cs-fig svg{height:clamp(130px,13.5vw,190px)}.hero .show+.show .cs-fig svg{height:clamp(112px,11.5vw,160px)}
+.hero .show .cs-words{padding:9px;gap:7px}.hero .show .cs-bub{font-size:.84rem;padding:6px 11px}.hero .show .cs-cap{font-size:.76rem;padding:4px 8px}
+.band{padding-block:clamp(64px,9vw,128px)}.band h2{font-size:clamp(2rem,4.2vw,3.3rem);font-weight:500;letter-spacing:-.042em;line-height:1.04;margin:0}.band .lede{max-width:36em;margin-top:18px}
+.six{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(28px,5vw,88px);align-items:center}.pick{margin:32px 0 0;border-top:1px solid var(--rule)}
+.pick button{display:grid;grid-template-columns:9.5em 1fr;gap:16px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);padding:13px 0;min-height:48px;color:var(--mut);font-size:.96rem}.pick b{font-size:1.08rem;font-weight:500}.pick button:hover b{color:var(--fg)}.pick button[aria-pressed=true] b{color:var(--acc)}.pick button[aria-pressed=true]{color:var(--fg)}
+#frame .show .cs-panel,#frame .show.cs-webtoon .cs-panel{height:clamp(390px,46vw,580px)}#frame .show .cs-fig{flex-basis:290px}#frame .show .cs-fig svg{height:clamp(240px,28vw,350px)}#frame .cs-bub{font-size:clamp(1rem,1.4vw,1.2rem)}#frame .cs-cap{font-size:.95rem}
+.dark{background:#04030a;border-block:1px solid var(--rule)}.wide{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:center}.wide a{display:block;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,4vw,64px);margin-top:44px}.facts h3{font-size:1.2rem;font-weight:600;padding-top:18px;border-top:1px solid var(--edge)}.facts p{color:var(--mut);margin-top:8px}
+.cost{border-top:1px solid var(--rule)}.cost .plans{margin:36px 0 0}
+.plan h3{color:var(--fg);margin-bottom:8px}.soon{color:var(--acc);font-weight:600}
+@media(max-width:900px){.hero .in>div:first-child::before{inset:0 -40px 45%;background:linear-gradient(rgba(9,8,15,.86) 70%,transparent)}.hero .in{grid-template-columns:minmax(0,1fr);min-height:0;padding-block:52px 44px}.work{max-width:620px;width:100%}.hero .show .cs-panel{height:clamp(196px,46vw,310px)}.hero .show+.show .cs-panel{height:clamp(172px,40vw,270px)}.hero .show .cs-fig svg{height:clamp(94px,23vw,170px)}.hero .show+.show .cs-fig svg{height:clamp(82px,20vw,150px)}.six,.wide{grid-template-columns:minmax(0,1fr)}#frame{order:-1}#frame .show .cs-panel,#frame .show.cs-webtoon .cs-panel{height:clamp(360px,64vw,520px)}}
+@media(max-width:560px){.facts{grid-template-columns:minmax(0,1fr);gap:26px}.work{aspect-ratio:1/1}.hero .show .cs-bub{font-size:.68rem;padding:4px 8px;border-width:2px}.hero .show .cs-cap{display:none}.pick button{grid-template-columns:8.2em 1fr;font-size:.9rem}}
 </style></head><body>
-<section class="hero" style="margin:0"><svg id="weave" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1200 560" aria-hidden="true"></svg>
-<div><h1>Light Loom</h1><p>A studio for creative apps. Bring an idea, leave with something you made.</p></div></section>
-<main><section class="app" style="margin-top:0"><div><h2>Comic maker</h2><p class="lede">Start from a classic book, your own idea or your own script, then make it a comic, anime, manga, webtoon, motion comic or kids' comic.</p><a class="btn btn-primary" id="open" href="comics/index.html">Open the comic maker</a></div><div class="strip" id="strip"></div></section>
-<section class="app"><div><h2>Hologram &amp; Animation</h2><p class="lede">Watch stories play as glowing 3D holograms, have a book read aloud page by page, or type an idea and see it sketched in light.</p><a class="btn btn-primary" href="hologram/">Open Hologram &amp; Animation</a></div><a class="holo" href="hologram/" tabindex="-1" aria-hidden="true"><img src="hologram/preview.jpg" width="960" height="633" alt="" loading="lazy"></a></section></main>
-<footer><p>Light Loom Studio</p><p><a href="mailto:info@lightloom.studio">info@lightloom.studio</a></p><p><a href="comics/privacy.html">Privacy</a></p></footer>
+<header class="top"><a class="brand" href="/"><svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke-width="3.4" stroke-linecap="round"><path stroke="#6fd3ff" d="M10 3v9M10 21v9M10 39v6"/><path stroke="#ff7ab8" d="M19.3 3v18M19.3 30v15"/><path stroke="#fff" d="M28.7 3v9M28.7 21v9M28.7 39v6"/><path stroke="#ffb86b" d="M38 3v18M38 30v15"/><path stroke="#efedf7" stroke-opacity=".75" d="M3 16.5h12M24 16.5h9.5M43 16.5h2M3 25.5h2.5M14.5 25.5h9.5M33.5 25.5H45M3 34.5h12M24 34.5h9.5M43 34.5h2"/></g></svg>Light Loom</a><nav><a data-c="" href="comics/index.html">Comic maker</a><a href="hologram/">Hologram &amp; Animation</a><a data-c="#plans" href="comics/index.html#plans">Plans</a></nav></header>
+<main>
+<section class="hero"><canvas id="threads" aria-hidden="true"></canvas><div class="in"><div><h1>Light Loom</h1><p class="lede">A studio for turning stories into comics, motion comics and holograms. Bring a book, a script or a single sentence.</p>
+<p class="acts"><a class="btn btn-primary" data-c="" href="comics/index.html">Open the comic maker</a><a class="btn" href="hologram/">Open Hologram &amp; Animation</a></p></div>
+<div class="work" id="work" aria-hidden="true"><img class="holo" src="img/hologram-moon.jpg" width="840" height="580" alt=""></div></div></section>
+<section class="band"><div class="in six"><div><h2>Six ways to tell a story</h2><p class="lede">Choose how your comic looks, then change your mind. Switching type is free, and every line stays yours to edit.</p><div class="pick" id="pick"></div></div><div id="frame"></div></div>
+<div class="in"><div class="facts"><div><h3>Start with any story</h3><p>Use one of 34 classic books, upload your own script, or type an idea and have a story written for you.</p></div><div><h3>Edit every part</h3><p>Change the words, scenes, characters and faces. The script and the drawn pages stay in step.</p></div><div><h3>Print it or play it</h3><p>Save the pages as a PDF, or play the comic as a film with voices, music and sound, and save the video.</p></div></div></div></section>
+<section class="band dark"><div class="in wide"><a href="hologram/" tabindex="-1" aria-hidden="true"><img src="img/hologram-storm.jpg" width="1440" height="900" alt="" loading="lazy"></a><div><h2>Hologram &amp; Animation</h2><p class="lede">Watch stories play as glowing 3D holograms, have a book read aloud page by page, or type an idea and see it sketched in light.</p><p class="acts"><a class="btn btn-primary" href="hologram/">Open Hologram &amp; Animation</a></p></div></div></section>
+<section class="band cost"><div class="in"><h2>Start free</h2><div class="plans"><div class="plan"><h3>Free</h3><p class="big">2 comics and 1 AI hologram</p><p>No account needed. Quick hologram sketches are always free.</p></div><div class="plan plan-p"><h3>Premium</h3><p class="big">$19.99 a month</p><p>35 comics and 25 AI holograms every month. Renews each month until you cancel. Needs an account, opened by someone 18 or over.</p><p class="soon" id="soon">Opening soon</p></div></div><p class="acts"><a class="btn" data-c="#plans" href="comics/index.html#plans">Compare the plans</a></p></div></section>
+</main>
+<footer><p>Light Loom Studio</p><p><a href="mailto:info@lightloom.studio">info@lightloom.studio</a></p><p><a href="comics/terms.html">Terms</a> &nbsp; <a href="comics/privacy.html">Privacy</a></p></footer>
 <div id="app" hidden></div><div id="toast"></div>
-<script src="comics/books.js?v=7"></script><script src="comics/comic-engine.js?v=9"></script><script src="comics/app.js?v=9"></script><script src="comics/comic-input.js?v=7"></script><script src="comics/comic-faces.js?v=10"></script><script src="comics/comic-motion.js?v=10"></script><script src="comics/comic-studio.js?v=10"></script>
+<script src="comics/books.js?v=7"></script><script src="comics/comic-engine.js?v=9"></script><script src="comics/app.js?v=9"></script><script src="comics/comic-input.js?v=7"></script><script src="comics/comic-faces.js?v=11"></script><script src="comics/comic-motion.js?v=11"></script><script src="comics/comic-studio.js?v=11"></script>
 <script>
-if (/^(www\.)?lightloom\.studio$/.test(location.hostname)) document.getElementById("open").href = "https://comics.lightloom.studio/";
-{ // the weave: threads of the four printing inks passing over and under each other
-  const ink = ["#00a3da", "#e5007d", "#ffd500", "#14131a"], w = 56, gap = 80; let a = "", b = "";
-  for (let x = 0; x < 15; x++) a += `<path fill="${ink[x % 4]}" d="M${x * gap + 12} 0h${w}v560h-${w}z"/>`;
-  for (let y = 0; y < 7; y++) for (let x = 0; x < 15; x++) if ((x + y) % 2) b += `<path fill="${ink[(y + 2) % 4]}" d="M${x * gap - 12} ${y * gap + 12}h104v${w}h-104z"/>`; else b += `<path fill="${ink[(y + 2) % 4]}" d="M${x * gap - 12} ${y * gap + 12}h24v${w}h-24zM${x * gap + 68} ${y * gap + 12}h24v${w}h-24z"/>`;
-  document.getElementById("weave").innerHTML = `<path fill="#fff" d="M0 0h1200v560H0z"/>` + a + b;
-  document.getElementById("strip").innerHTML = Object.keys(ComicEngine.STYLES).map(ComicStudio.sample).join("");
+{
+  if (/^(www\.)?lightloom\.studio$/.test(location.hostname)) document.querySelectorAll("[data-c]").forEach(a => { a.href = "https://comics.lightloom.studio/" + a.dataset.c; });
+  document.getElementById("work").insertAdjacentHTML("beforeend", ComicStudio.showcase("comic") + ComicStudio.showcase("manga"));
+  fetch("comics/api/account.php").then(r => r.json()).then(d => { document.getElementById("soon").hidden = d.open === "live"; }).catch(() => {});
+  const S = ComicEngine.STYLES, pickBox = document.getElementById("pick"), frame = document.getElementById("frame");
+  const show = k => { frame.innerHTML = ComicStudio.showcase(k); pickBox.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k)); };
+  pickBox.innerHTML = Object.keys(S).map(k => `<button data-k="${k}"><b>${S[k].label}</b><span>${S[k].blurb}</span></button>`).join("");
+  pickBox.onclick = e => { const b = e.target.closest("button"); if (b) show(b.dataset.k); };
+  show("anime");
+  // Threads of light. They run in from the left, are drawn together, and open out into the pictures.
+  const cv = document.getElementById("threads"), x = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)"), INK = ["111,211,255", "255,122,184", "255,184,107", "239,237,247"], N = 84;
+  let W = 0, H = 0, seen = true, last = 0;
+  const T = Array.from({ length: N }, (_, i) => ({ v: i / (N - 1), c: INK[(i * 7) % 4], p: (i * 2.399) % 6.283, a: 0.14 + (i * 37 % 10) / 10 * 0.36, s: 0.05 + (i * 13 % 7) / 7 * 0.06 }));
+  const at = (t, u, now) => {        // where thread t is at u of the way across
+    const narrow = W < 900, knot = narrow ? 0.3 : 0.46, y0 = -0.15 + t.v * 1.3, mid = (narrow ? 0.52 : 0.8) + (t.v - 0.5) * 0.1, y1 = -0.35 + ((t.v * 5) % 1) * 1.7;
+    const k = u < knot ? u / knot : (u - knot) / (1 - knot), e = k * k * (3 - 2 * k), y = u < knot ? y0 + (mid - y0) * e : mid + (y1 - mid) * e;
+    return (y + Math.sin(u * 5 + t.p + now * 0.22) * 0.012) * H;
+  };
+  function paint(ms) {
+    const now = ms / 1000; x.clearRect(0, 0, W, H); x.globalCompositeOperation = "lighter"; x.lineWidth = 1.1;
+    for (const t of T) { x.strokeStyle = `rgba(${t.c},${t.a})`; x.beginPath(); for (let i = 0; i <= 44; i++) { const u = i / 44; x.lineTo(u * W, at(t, u, now)); } x.stroke(); }
+    T.forEach((t, i) => { if (i % 5) return; const u = (t.p + now * t.s) % 1.08; for (let j = 0; j < 12; j++) { const w = u - j * 0.006; if (w < 0) break; x.fillStyle = `rgba(${t.c},${0.85 * (1 - j / 12) ** 2})`; x.beginPath(); x.arc(w * W, at(t, w, now), 1.9 - j * 0.1, 0, 7); x.fill(); } });
+  }
+  const size = () => { const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; x.setTransform(d, 0, 0, d, 0, 0); paint(last || 4000); };
+  const loop = ms => { if (seen && !still.matches && ms - last > 32) { last = ms; paint(ms); } requestAnimationFrame(loop); };
+  const ro = new ResizeObserver(size), io = new IntersectionObserver(e => { seen = e[0].isIntersecting; });
+  ro.observe(cv); io.observe(cv); requestAnimationFrame(loop);
 }
 </script></body></html>
