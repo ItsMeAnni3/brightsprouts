@@ -42,7 +42,7 @@ jobs:
         run: |
           if [ -z "$FTP_HOST" ]; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "No FTP_HOST secret set, so Hostinger is not configured yet. Skipping."
+            echo "::warning::No FTP_HOST secret set, so NOTHING was deployed to Hostinger."
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
             # Default to the primary-domain web root, overridable without editing this file.
@@ -53,6 +53,11 @@ jobs:
       - name: Check out the site
         if: steps.gate.outputs.ready == 'true'
         uses: actions/checkout@v4
+
+      # Stamp this deploy with its commit, so the last step can tell whether it reached the site.
+      - name: Write the deploy marker
+        if: steps.gate.outputs.ready == 'true'
+        run: echo "$GITHUB_SHA" > deploy-version.txt
 
       - name: Upload changed files
         if: steps.gate.outputs.ready == 'true'
@@ -72,3 +77,29 @@ jobs:
             README.md
             APP-STORE.md
             books/*.raw.txt
+
+      # FTP reports success even when the files land in a folder nobody is served from. In 2026 the
+      # site sat on Hostinger's "Default page" while this job was green. So ask the public site for
+      # the marker, and fail unless it is the one this run uploaded.
+      - name: Check the live site got this deploy
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          SITE_URL: https://brightsprouts.academy
+        run: |
+          for try in 1 2 3 4 5 6; do
+            # The changing query string stops the CDN answering with an older copy.
+            status=$(curl -sS -m 20 -o live.txt -w '%{http_code}' \
+              "$SITE_URL/deploy-version.txt?v=$GITHUB_SHA-$try") || true
+            if [ "$status" = "200" ] && [ "$(cat live.txt)" = "$GITHUB_SHA" ]; then
+              echo "$SITE_URL is serving $GITHUB_SHA"
+              exit 0
+            fi
+            echo "Try $try: HTTP $status, this deploy is not live yet"
+            if [ "$try" -lt 6 ]; then sleep 10; fi
+          done
+          case "$status" in
+            200|404) why="The files probably went to the wrong folder or account: check the FTP_DIR, FTP_HOST and FTP_USER secrets." ;;
+            *)       why="The site did not answer normally, so check that it is up and not blocking GitHub." ;;
+          esac
+          echo "::error::Upload finished, but $SITE_URL is not serving this deploy (HTTP $status). $why"
+          exit 1
