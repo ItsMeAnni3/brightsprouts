@@ -43,37 +43,41 @@ const ComicMotion = (function () {
   let P = null;      // everything about the comic on screen, or null
   const el = id => document.getElementById(id);
   const isTall = () => prefs.tall === null ? innerWidth < 620 && innerHeight > innerWidth : prefs.tall;
-  const canSave = () => !SETTINGS.preview && typeof MediaRecorder !== "undefined" && !!HTMLCanvasElement.prototype.captureStream && !!videoType();
+  const canSave = () => (!SETTINGS.preview || !!(window.claude && claude.use)) && typeof MediaRecorder !== "undefined" && !!HTMLCanvasElement.prototype.captureStream && !!videoType();
   function videoType() { return ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"].find(x => MediaRecorder.isTypeSupported(x)); }
 
   // ---------- Art: SVG drawn once into a bitmap, with only the most recent kept so phones have room ----------
-  function art(key, svg, w, h) {
+  function art(key, svg, w, h, px) {
     const A = P.art; let a = A.get(key);
     if (a) { A.delete(key); A.set(key, a); return a.pic; }
     a = { pic: null }; A.set(key, a);
     const img = new Image();
-    img.onload = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(img, 0, 0, w, h); a.pic = c; if (P && !P.playing) wake(); };
+    img.onload = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(img, 0, 0, w, h); ComicLooks.apply(c, ink(), px || 1); a.pic = c; if (P && !P.playing) wake(); };
     img.onerror = () => { a.pic = document.createElement("canvas"); a.pic.width = a.pic.height = 1; };
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg());
     if (A.size > 44) A.delete(A.keys().next().value);
     return null;
   }
   const BOX = { x: -16, y: -28, w: 132, h: 160 }, FH = 800, FW = Math.round(FH * BOX.w / BOX.h);
-  const grey = (st, inside) => st === "manga" ? `<filter id="g" x="-10%" y="-10%" width="120%" height="120%"><feColorMatrix type="saturate" values="0"/></filter><g filter="url(#g)">${inside}</g>` : inside;
+  const ink = () => (P.p.book || {}).look || "clean", plainInk = () => ink() === "clean";      // the art style chosen for the book
+  const mine = seg => seg.pn && (((P.p.book || {}).panels || {})[seg.pn.beats[0].id] || {}).pic;      // the reader put their own picture in this panel
+  const grey = (st, inside) => st === "manga" && plainInk() ? `<filter id="g" x="-10%" y="-10%" width="120%" height="120%"><feColorMatrix type="saturate" values="0"/></filter><g filter="url(#g)">${inside}</g>` : inside;
   function figurePic(name, mood, face) {
     const c = P.p.cast.find(x => x.name === name) || { name };
     const kind = ComicFaces.of(P.p, c);
-    return art(["f", name, c.kind, kind, c.shape, mood, face].join("|"), () => `<svg xmlns="http://www.w3.org/2000/svg" width="${FW}" height="${FH}" viewBox="${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}">${grey(P.look, ComicStudio._draw.figure(c, mood, P.look, face, kind))}</svg>`, FW, FH);
+    return art(["f", name, c.kind, kind, c.shape, mood, face].join("|"), () => `<svg xmlns="http://www.w3.org/2000/svg" width="${FW}" height="${FH}" viewBox="${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}">${grey(P.look, ComicStudio._draw.figure(c, mood, P.look, face, kind))}</svg>`, plainInk() ? FW : Math.round(FW * .7), plainInk() ? FH : Math.round(FH * .7), .8);
   }
   const OVER = 1.3;     // the background is bigger than the frame, so the camera has room to move
   const isPlain = pn => pn && pn.shot === "close" && pn.mood !== "calm";
   function scenePic(seg) {
-    const s = seg.scene, pn = seg.pn || { shot: "wide", mood: "calm" }, w = Math.round(P.W * OVER), h = Math.round(P.H * OVER);
+    const s = seg.scene, pn = seg.pn || { shot: "wide", mood: "calm" }, own = mine(seg), k = plainInk() || own ? 1 : .66, w = Math.round(P.W * OVER * k), h = Math.round(P.H * OVER * k);
+    if (own) { const key = "p" + own; if (P.art.has(key)) return P.art.get(key).pic; const a = { pic: null }, me = P; P.art.set(key, a);
+      ComicBook.picture(own).then(i => { const c = document.createElement("canvas"); c.width = w; c.height = h; if (i) { const z = Math.max(w / i.width, h / i.height), x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(i, (w - i.width * z) / 2, (h - i.height * z) / 2, i.width * z, i.height * z); ComicLooks.apply(c, ink(), 1); } a.pic = c; if (P === me && !P.playing) wake(); }); return null; }
     return art(["b", s.place, s.time, isPlain(pn) ? pn.mood : "", w].join("|"), () => {
       const inner = ComicStudio._draw.background(s, pn, true, P.look).replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
-      return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice">${grey(P.look, inner)}</svg>`; }, w, h);
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice">${grey(P.look, inner)}</svg>`; }, w, h, .8);
   }
-  const people = seg => seg.kind === "panel" ? seg.pn.who : P.p.cast.slice(0, 3).map(c => c.name);
+  const people = seg => mine(seg) ? [] : seg.kind === "panel" ? seg.pn.who : P.p.cast.slice(0, 3).map(c => c.name);
   const moodFor = seg => seg.kind === "panel" ? seg.pn.mood : "happy";
   function ready(seg) {      // asks for everything this shot needs, and says whether it has all arrived
     let ok = !!scenePic(seg);
@@ -118,11 +122,11 @@ const ComicMotion = (function () {
     // far away: moves half as much as the characters, which is what gives the depth
     x.save(); x.translate(W / 2 + cam.x * 0.5, H / 2 + cam.y * 0.5); const z = 1 + (cam.z - 1) * 0.5; x.scale(z, z);
     if (bg) x.drawImage(bg, -W * OVER / 2, -H * OVER / 2 - H * (OVER - 1) / 2 * 0.6, W * OVER, H * OVER); x.restore();
-    if (pn && (isPlain(pn) || pn.shot === "full")) speedLines(x, isPlain(pn), amb);
+    if (pn && !mine(seg) && (isPlain(pn) || pn.shot === "full")) speedLines(x, isPlain(pn), amb);
     weather(x, seg, lt, amb, false);
     x.save(); x.translate(W / 2 + cam.x, H / 2 + cam.y); x.scale(cam.z, cam.z); x.translate(-W / 2, -H / 2);
     places(seg).forEach((f, i) => drawFigure(x, seg, f, i, lt, amb)); x.restore();
-    if (st === "manga" || st === "comic") { x.save(); x.globalAlpha = 0.1; x.fillStyle = dots(x, st); x.fillRect(0, 0, W, H); x.restore(); }
+    if (plainInk() && (st === "manga" || st === "comic")) { x.save(); x.globalAlpha = 0.1; x.fillStyle = dots(x, st); x.fillRect(0, 0, W, H); x.restore(); }
     weather(x, seg, lt, amb, true);
     if (pn) seg.cues.forEach(q => { if (q.t === "sfx" && lt >= q.a && lt < q.b) drawSound(x, q, lt, seg); });
     const now = pn && seg.cues.filter(q => q.t !== "sfx" && lt >= q.a).pop();
@@ -224,7 +228,7 @@ const ComicMotion = (function () {
   function drawCaption(x, q, lt) {
     const W = P.W, H = P.H, tall = H > W, st = P.look, font = s => `700 ${s}px ${BUBBLE}`, k = ease((lt - q.a) / 0.35);
     const f = fit(x, q, q.text, font, 40, 20, W * (tall ? 0.8 : 0.72), H * (tall ? 0.34 : 0.3)), w = f.w + 48, h = f.h + 30;
-    x.save(); x.globalAlpha = k; x.translate(prefs.gentle ? 0 : (1 - k) * -60, 0); x.fillStyle = st === "comic" ? "#ffd500" : st === "manga" ? "#fff" : "#fff8dc"; x.strokeStyle = INK; x.lineWidth = 5;
+    x.save(); x.globalAlpha = k; x.translate(prefs.gentle ? 0 : (1 - k) * -60, 0); x.fillStyle = !plainInk() ? "#fff" : st === "comic" ? "#ffd500" : st === "manga" ? "#fff" : "#fff8dc"; x.strokeStyle = INK; x.lineWidth = 5;
     x.beginPath(); x.rect(42, 42, w, h); x.fill(); x.stroke(); x.fillStyle = INK; x.font = font(f.s); x.textAlign = "left"; x.textBaseline = "middle"; write(x, f, 66, 57); x.restore();
   }
   function drawSound(x, q, lt, seg) {
@@ -329,7 +333,7 @@ const ComicMotion = (function () {
         const lt = P.t - seg.at, v = P.voice; if (ok) P.stuck = 0;
         // let a voice finish its line before the next thing happens, but never wait for ever
         const hold = v && v.on && lt + dt >= v.cue.b && performance.now() - v.since < (v.cue.b - v.cue.a) * 1600 + 7000;
-        if (!hold) P.t = Math.min(P.line.total, P.t + dt);
+        if (!hold) P.t = Math.min(P.line.total, P.t + dt); if (P.saving && P.t >= P.saving.until) { ended(); return; }
         i = segAt(P.t); seg = P.line.segs[i];
         seg.cues.forEach(q => { if (!P.done.has(q) && P.t >= seg.at + q.a) { P.done.add(q); if (q.t === "sfx") playNoise(q); else speak(q); } });
         playMusic(seg);
@@ -367,14 +371,15 @@ const ComicMotion = (function () {
   function stop() { if (!P) return; if (P.saving) finishSave(false); P.playing = false; quiet(); hush(true); cancelAnimationFrame(P.raf); P = null; }
 
   // ---------- Saving a video: play it once and record the canvas with the music and sounds ----------
-  function save() {
-    if (!P || P.saving || !canSave()) return; pause(); seek(0); const type = videoType(), c = audio(), stream = P.c.captureStream(30), mine = {};
+  /** The whole film, or with clip set, only the scene on screen: a short animation to post on its own. */
+  function save(clip) {
+    if (!P || P.saving || !canSave()) return; pause(); const all = P.line.segs, here = all[segAt(P.t)], part = clip === true ? all.filter(s => s.kind === "panel" && s.sceneNo === here.sceneNo) : null, from = part ? part[0].at : 0, until = part ? part[part.length - 1].at + part[part.length - 1].dur - .05 : Infinity; seek(from); const type = videoType(), c = audio(), stream = P.c.captureStream(30), mine = {};
     if (c) { A.tap = c.createMediaStreamDestination(); A.out.connect(A.tap); A.tap.stream.getAudioTracks().forEach(t => stream.addTrack(t)); }
     let r; try { r = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6 }); } catch (e) { untap(); showToast("This browser could not start the video."); return; }
-    const bits = [], title = P.p.title; Object.assign(mine, { r, keep: false, stream });
+    const bits = [], title = P.p.title; Object.assign(mine, { r, keep: false, stream, until });
     r.ondataavailable = e => { if (e.data.size) bits.push(e.data); };
     r.onstop = () => { stream.getTracks().forEach(t => t.stop()); untap(); if (!mine.keep) return; if (!bits.length) { showToast("The video could not be saved."); return; }
-      const a = document.createElement("a"), url = URL.createObjectURL(new Blob(bits, { type: type.split(";")[0] })); a.href = url; a.download = (title.replace(/[^\w -]+/g, "").trim().replace(/\s+/g, "-").toLowerCase() || "motion-comic") + (/mp4/.test(type) ? ".mp4" : ".webm"); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); showToast("Your video is saved."); };
+      const name = ComicBook.nameOf({ title }) + (part ? "-scene-" + (here.sceneNo + 1) : "") + (/mp4/.test(type) ? ".mp4" : ".webm"); ComicBook.give(name, new Blob(bits, { type: type.split(";")[0] })).then(() => showToast(part ? "Your clip is saved." : "Your video is saved."), () => showToast("The video was not saved.")); };
     r.onerror = () => { if (P && P.saving === mine) { pause(); finishSave(false); showToast("The video could not be saved."); } };
     P.saving = mine; el("mo-saving").hidden = false; r.start(1000); play(); buttons();
   }
@@ -391,14 +396,14 @@ const ComicMotion = (function () {
   function size() { const tall = isTall(); P.W = tall ? 720 : 1280; P.H = tall ? 1280 : 720; P.c.width = P.W; P.c.height = P.H; P.c.parentNode.classList.toggle("mo-is-tall", tall); P.art.clear(); P.dots = null; P.line.segs.forEach(s => { delete s.places; s.cues.forEach(q => { delete q.fit; }); }); }
 
   return {
-    timeline, playing: () => !!P && P.playing, _state: () => P, _draw: () => draw(),
+    timeline, canSave, playing: () => !!P && P.playing, _state: () => P, _draw: () => draw(),
     html(p) {
       const l = timeline(p), tog = (id, name, call) => `<button class="cs-pill" id="${id}" onclick="ComicMotion.${call}">${name}</button>`;
       return `<section class="mo no-print" aria-label="Motion comic"><div class="mo-stage" id="mo-stage"><canvas id="mo-canvas" role="img" aria-label="${esc(p.title)}, playing as a motion comic. All the words are on the Comic Script tab." onclick="ComicMotion.toggle()"></canvas><button class="mo-big" id="mo-big" onclick="ComicMotion.toggle()" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button></div>
         <div class="mo-ctl"><button class="btn btn-gold btn-sm" id="mo-play" onclick="ComicMotion.toggle()">Play</button><button class="btn btn-ghost btn-sm" onclick="ComicMotion.step(-1)" aria-label="Previous panel">Back</button><button class="btn btn-ghost btn-sm" onclick="ComicMotion.step(1)" aria-label="Next panel">Next</button>
           <input type="range" id="mo-seek" min="0" max="${l.total.toFixed(2)}" step="0.1" value="0" aria-label="Place in the motion comic" oninput="ComicMotion.seek(+this.value)"><span id="mo-time">0:00 / ${mmss(l.total)}</span></div>
         <div class="cs-bar mo-opts">${canTalk ? tog("mo-voices", "Voices", "set('voices')") : ""}${tog("mo-sound", "Music and sounds", "set('sound')")}${tog("mo-gentle", "Gentle movement", "set('gentle')")}<span class="mo-gap"></span>${tog("mo-wide", "Wide", "shape(false)")}${tog("mo-tall", "Tall, for phones", "shape(true)")}
-          <button class="btn btn-ghost btn-sm" id="mo-full" onclick="ComicMotion.full()">Full screen</button>${canSave() ? `<button class="btn btn-primary btn-sm" onclick="ComicMotion.save()">Save as a video</button>` : ""}</div>
+          <button class="btn btn-ghost btn-sm" id="mo-full" onclick="ComicMotion.full()">Full screen</button>${canSave() ? `<button class="btn btn-primary btn-sm" onclick="ComicMotion.save()">Save as a video</button><button class="btn btn-ghost btn-sm" onclick="ComicMotion.save(true)">Save this scene as a clip</button>` : ""}</div>
         <div class="cs-note" id="mo-saving" role="status" hidden><b>Making your video.</b> It plays through once, so keep this page open until the end. <button class="cs-link" id="mo-stop" onclick="ComicMotion.cancel()">Stop</button></div>
         <p class="cs-hint">Change the words, the characters or the type and the motion comic changes too.${canSave() ? " A saved video has the words, music and sounds. The spoken voices belong to your device and can't be put in the file." : ""}</p></section>`;
     },

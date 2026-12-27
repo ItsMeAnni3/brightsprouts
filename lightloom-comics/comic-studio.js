@@ -4,14 +4,15 @@
 // speech service (comic-input.js).
 const ComicStudio = (function () {
   "use strict";
-  const E = ComicEngine, F = ComicFaces, KEY = "ll_comics", DRAFT = "ll_draft", DRAFTED = ["src", "style", "faces", "length", "idea", "hero", "friend", "genre", "value", "paste", "pasteTitle", "fileName", "readAs"], KEEP = 60, MAX_TEXT = 200000;
-  const ui = { src: "book", style: "comic", faces: "match", length: "medium", idea: "", hero: "", friend: "", genre: "", value: "", paste: "", pasteTitle: "", fileName: "", readAs: "", fileMsg: "", reading: false, micAsk: "", micMsg: "", micOk: false,
-    book: "", chapter: 0, chapters: null, bookData: null, bookMsg: "", msg: "", open: null, tab: "pages", edit: false, blank: false, sure: false, ai: null, busy: false };
+  const E = ComicEngine, F = ComicFaces, KEY = "ll_comics", DRAFT = "ll_draft", DRAFTED = ["src", "style", "faces", "look", "length", "idea", "hero", "friend", "genre", "value", "paste", "pasteTitle", "fileName", "readAs"], KEEP = 60, MAX_TEXT = 200000;
+  const ui = { src: "book", style: "comic", faces: "match", look: "clean", length: "medium", idea: "", hero: "", friend: "", genre: "", value: "", paste: "", pasteTitle: "", fileName: "", readAs: "", fileMsg: "", reading: false, micAsk: "", micMsg: "", micOk: false,
+    book: "", chapter: 0, chapters: null, bookData: null, bookMsg: "", msg: "", open: null, tab: "pages", edit: false, sure: false, ai: null, busy: false };
   const AGREED = "ll_ai_agreed", agreed = () => { try { return !!localStorage.getItem(AGREED); } catch (e) { return !!ui.agreed; } };
   if (document.querySelector("main#app") && !SETTINGS.preview) fetch("api/story.php").then(x => x.json()).then(x => { ui.ai = !!x.ready; }).catch(() => { ui.ai = false; }).then(() => { if (!ui.open && ui.src === "idea" && !ui.busy) render(); });
   try { const d = JSON.parse(localStorage.getItem(DRAFT)); DRAFTED.forEach(k => { if (d && k in d) ui[k] = d[k]; }); if (d && d.from === "paste" && d.src === "book") ui.src = "own"; } catch (e) { /* no draft */ }
   if (!E.STYLES[ui.style]) ui.style = "comic";
   if (!F.KINDS[ui.faces]) ui.faces = "match";
+  if (!ComicLooks.LOOKS[ui.look]) ui.look = "clean";
   const keepDraft = () => { try { localStorage.setItem(DRAFT, JSON.stringify(Object.fromEntries(DRAFTED.map(k => [k, ui[k]])))); } catch (e) { /* full or private */ } };
 
   const STARTERS = [
@@ -157,7 +158,6 @@ const ComicStudio = (function () {
   // SCREENS
   // ============================================================
   const OPENING = "Opening the book...", plain = t => t.replace(/^[^A-Za-z]+/, "");
-  const LAYOUT_COMIC = { 1: [12], 2: [12, 12], 3: [7, 5, 12], 4: [7, 5, 5, 7], 5: [7, 5, 12, 5, 7], 6: [7, 5, 5, 7, 7, 5] };
   const opt = (v, l, cur) => `<option value="${esc(v)}" ${String(cur) === String(v) ? "selected" : ""}>${esc(l)}</option>`;
   function view() { return `<div class="view cs">${ui.open ? projectHtml(ui.open) : formHtml()}</div>`; }
 
@@ -175,6 +175,12 @@ const ComicStudio = (function () {
     const cast = kid ? [{ name: "Ember", kind: "dragon" }, { name: "Pip", kind: "cat" }] : [{ name: "Ada", kind: "person" }, { name: "Idris", kind: "person" }];
     const figs = cast.map(c => { const look = F.of({ style: k, faces: faces || "match" }, c); return `<div class="cs-fig"><svg viewBox="${crop("two", c, look, k)}">${figure(c, mood, k, "", look)}</svg></div>`; });
     return `<div class="show cs-${art}" aria-hidden="true"><div class="cs-panel cs-sh-two"><div class="cs-art">${background({ place, time }, pn, false, k)}</div><div class="cs-words"><p class="cs-cap">${say[0]}</p><p class="cs-bub cs-b-says">${say[1]}</p><p class="cs-bub cs-b-says cs-b2">${say[2]}</p></div><div class="cs-figs">${figs.join("")}</div></div>${k === "motion" ? `<i class="sample-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></i>` : ""}</div>`;
+  }
+  /** The same little scene as a real panel, for the form's preview and the style pictures. */
+  function demo(k, faces, look, say) {
+    const kid = k === "kids", [place, time, mood] = SHOW[k], T = say === false ? [] : SAY[k], cast = kid ? [{ name: "Ember", kind: "dragon" }, { name: "Pip", kind: "cat" }] : [{ name: "Ada", kind: "person" }, { name: "Idris", kind: "person" }];
+    const beats = T.map((t, i) => ({ id: i + 1, t: i ? "line" : "caption", text: t, who: i ? cast[i - 1].name : "", how: "says" }));
+    return { p: { id: "demo", title: "", style: k, faces: faces || "match", from: "idea", framed: true, cast, scenes: [], book: { look: look || "clean" } }, g: { id: "demo" + k, scene: { place, time }, pn: { shot: say === false ? "close" : "two", mood: say === false ? "calm" : mood, who: say === false ? [cast[0].name] : cast.map(c => c.name), beats } } };
   }
   // What kind of faces: the same person drawn each way
   function facesHtml() {
@@ -194,10 +200,11 @@ const ComicStudio = (function () {
       ${tile("own", "My own", "Upload, paste or speak a script or story.")}</div></section>
     <section><h2>Type</h2><div class="cs-styles">${Object.keys(E.STYLES).map(k => { const s = E.STYLES[k]; return `<button class="cs-style ${ui.style === k ? "on" : ""}" aria-pressed="${ui.style === k}" onclick="ComicStudio.pick('style','${k}')">${sample(k)}<b>${s.label}</b><span>${s.blurb}</span></button>`; }).join("")}</div></section>
     ${facesHtml()}
+    <section><h2>Art style</h2><div class="lk-form" id="form-looks">${ComicPages.looksHtml(ui.look, "ComicStudio.look")}</div><p class="cs-hint">Each style re-inks and re-colours the drawings. You can switch at any time.</p></section>
     <section><h2>${ai ? "Your idea" : own ? "Your script or story" : "Your book"}</h2>${ai ? ideaForm() : own ? ownForm() : bookForm()}</section>
     <section><h2>Length</h2><div class="tabs">${Object.keys(E.LENGTHS).map(k => `<button class="${ui.length === k ? "active" : ""}" aria-pressed="${ui.length === k}" onclick="ComicStudio.pick('length','${k}')">${E.LENGTHS[k].label}, ${E.LENGTHS[k].scenes} scenes</button>`).join("")}</div>${own ? `<p class="cs-hint">This is for stories. A script keeps all its own scenes.</p>` : ""}</section>
-    </div><aside class="pv"><div class="pv-in"><h2>Preview</h2>${showcase(ui.style, ui.faces)}
-    <p class="pv-sum"><b>${E.STYLES[ui.style].label}</b> with ${face} faces, ${own && ui.readAs === "script" ? "your own scenes" : E.LENGTHS[ui.length].scenes + " scenes"}</p>
+    </div><aside class="pv"><div class="pv-in"><h2>Preview</h2><canvas id="pv-art" width="360" height="400" role="img" aria-label="A sample panel in this type and art style"></canvas>
+    <p class="pv-sum"><b>${E.STYLES[ui.style].label}</b> with ${face} faces, ${ComicLooks.LOOKS[ui.look].l.toLowerCase()}, ${own && ui.readAs === "script" ? "your own scenes" : E.LENGTHS[ui.length].scenes + " scenes"}</p>
     <div id="cs-msg" role="status">${ui.msg ? `<p class="error-msg">${esc(ui.msg)}</p>` : ""}</div>
     <button class="btn btn-primary cs-go" ${ui.busy ? "disabled" : ""} onclick="ComicStudio.make()">${ui.busy ? "Writing your story..." : `Make my ${what}`}</button>
     ${ai && ui.ai ? `<button class="btn btn-ghost cs-alt" ${ui.busy ? "disabled" : ""} onclick="ComicStudio.make(true)">Use the built-in story builder instead (no AI, nothing is sent)</button>` : ""}
@@ -249,20 +256,19 @@ const ComicStudio = (function () {
   }
 
   // ---------- One finished project ----------
-  const TABS = [["pages", "Comic Pages"], ["motion", "Motion Comic"], ["comic", "Comic Script"], ["scene", "Scene & Script"], ["cast", "Characters"]];
+  const TABS = [["pages", "Pages"], ["motion", "Motion Comic"], ["comic", "Comic Script"], ["scene", "Scene & Script"], ["cast", "Characters"], ["publish", "Publish"]];
   function projectHtml(p) {
     const st = E.STYLES[p.style], unsure = p.scenes.reduce((n, s) => n + s.beats.filter(b => b.t === "line" && b.unsure).length, 0);
-    const watching = ui.tab === "motion", canEdit = ui.tab !== "pages" && !watching;
+    const watching = ui.tab === "motion", pages = ui.tab === "pages", canEdit = !pages && !watching && ui.tab !== "publish";
     return `<div class="no-print"><button class="btn btn-ghost btn-sm" onclick="ComicStudio.close()">← Make another</button>
       ${ui.edit ? `<div class="field cs-title"><label for="cs-t">Title</label><input id="cs-t" maxlength="80" value="${esc(p.title)}" oninput="ComicStudio.setTitle(this.value)"></div>` : `<h1 style="margin-top:14px">${esc(p.title)}</h1>`}
       <p class="subtitle">${p.credit ? esc(p.credit) + ". " : ""}${p.from === "ai" ? "Story written by AI from your idea. " : ""}${p.scenes.length} ${p.scenes.length === 1 ? "scene" : "scenes"}, saved on this device.</p>${p.note ? `<p class="cs-note no-print">${esc(p.note)}</p>` : ""}${p.from === "ai" ? `<p class="cs-report no-print">Is something in this story wrong or not suitable? Tell us at <a href="mailto:info@lightloom.studio?subject=A%20problem%20with%20an%20AI%20story">info@lightloom.studio</a>.</p>` : ""}
       <div class="tabs cs-tabs">${TABS.map(([k, l]) => `<button class="${ui.tab === k ? "active" : ""}" aria-pressed="${ui.tab === k}" onclick="ComicStudio.tab('${k}')">${esc(l)}</button>`).join("")}</div>
       <div class="cs-bar cs-tools"><label class="cs-sel">Type <select id="cs-type" onchange="ComicStudio.restyle(this.value)">${Object.keys(E.STYLES).map(k => opt(k, E.STYLES[k].label, p.style)).join("")}</select></label>
         <label class="cs-sel">Faces <select id="cs-faces" onchange="ComicStudio.reface(this.value)">${Object.keys(F.KINDS).map(k => opt(k, F.KINDS[k].label, F.of(p, {}))).join("")}</select></label>
-        ${canEdit ? `<button class="btn btn-gold btn-sm" onclick="ComicStudio.edit()">${ui.edit ? "Done editing" : "Edit"}</button>` : `<button class="btn btn-gold btn-sm" onclick="ComicStudio.editWords()">Edit the words</button>
-          ${watching ? "" : `<button class="btn btn-gold btn-sm" onclick="ComicStudio.tab('motion')">Watch it move</button>
-          <button class="btn btn-ghost btn-sm" onclick="ComicStudio.blank()">${ui.blank ? "Show the pictures" : "Empty panels to draw in"}</button>`}`}
-        ${SETTINGS.preview || watching ? "" : `<button class="btn btn-primary btn-sm" onclick="window.print()">Print or save as PDF</button>`}
+        ${canEdit ? `<button class="btn btn-gold btn-sm" onclick="ComicStudio.edit()">${ui.edit ? "Done editing" : "Edit"}</button>` : `<button class="btn btn-ghost btn-sm" onclick="ComicStudio.editWords()">Edit the script</button>`}
+        ${pages ? `<button class="btn btn-gold btn-sm" onclick="ComicStudio.tab('motion')">Watch it move</button>` : ""}
+        ${canEdit && !SETTINGS.preview ? `<button class="btn btn-ghost btn-sm" onclick="window.print()">Print this page</button>` : ""}
         ${canEdit ? `${SETTINGS.preview ? "" : `<button class="btn btn-ghost btn-sm" onclick="ComicStudio.download()">Download script</button>`}
           <button class="btn btn-ghost btn-sm" onclick="ComicStudio.copy()">Copy</button>` : ""}
         ${p.from === "idea" ? `<button class="btn btn-ghost btn-sm" onclick="ComicStudio.reroll()">New version</button>` : ""}
@@ -271,7 +277,7 @@ const ComicStudio = (function () {
       ${unsure ? `<div class="cs-note"><i class=q>?</i> <b>${unsure} ${unsure === 1 ? "line has" : "lines have"} a guessed speaker.</b> The book doesn't say clearly who is talking. ${ui.edit && canEdit ? `Look for the <i class=q>?</i> and choose the right name.` : `<button class="cs-link" onclick="ComicStudio.editWords()">Check them now</button>`}</div>` : ""}
     </div>
     <div class="print-only print-header"><span class="brand">Light Loom Comics</span><span>${esc(p.title)}</span></div>
-    ${{ pages: pagesHtml, motion: ComicMotion.html, comic: comicHtml, scene: sceneHtml, cast: castHtml }[ui.tab](p)}`;
+    ${{ pages: ComicPages.html, publish: ComicPages.publishHtml, motion: ComicMotion.html, comic: comicHtml, scene: sceneHtml, cast: castHtml }[ui.tab](p)}`;
   }
 
   // Editing works on beats, so the same row of controls serves both scripts.
@@ -324,30 +330,6 @@ const ComicStudio = (function () {
             : b.t === "sfx" ? `<p class="cs-l cs-sfxline"><b>Sound:</b> ${esc(E.sfxText(b, st))}${b.key && E.jp(st) ? ` <small>= ${esc(E.SFX[b.key].m)}</small>` : ""}</p>` : "").join("")}</div></div>`).join("")}</section>`; }).join("")}</div>`;
   }
 
-  const LAYOUT = { 1: [12], 2: [12, 12], 3: [12, 7, 5], 4: [12, 6, 6, 12], 5: [12, 7, 5, 5, 7], 6: [12, 7, 5, 12, 5, 7] };
-  function pagesHtml(p) {
-    const st = p.style, S = E.STYLES[st];
-    return `<p class="cs-hint cs-read">${esc(S.tip)}</p>` + E.buildPages(p, st).map(g => {
-      const seen = new Set(), s = p.scenes[g.scene];
-      return `<article class="cs-page cs-${E.artStyle(st)} ${ui.blank ? "cs-blank" : ""}" ${S.rtl ? 'dir="rtl"' : ""} aria-label="${E.STYLES[st].unit} ${g.n}">
-        ${g.n === 1 ? `<h2 class="cs-ptitle" dir="ltr">${esc(p.title)}</h2>` : ""}
-        ${g.panels.map((pn, i) => {
-          const order = pn.who, act = pn.beats.find(b => b.t === "action");
-          const figs = order.map(n => { const c = p.cast.find(x => x.name === n) || { name: n }, tag = !seen.has(n); seen.add(n);
-            return `<div class="cs-fig"><svg viewBox="${crop(pn.shot, c, F.of(p, c), st)}" role="img" aria-label="${esc(n)}, ${pn.mood}">${figure(c, pn.mood, st, "", F.of(p, c))}</svg>${tag ? `<span dir="ltr">${esc(n)}</span>` : ""}</div>`; }).join("");
-          return `<div class="cs-panel cs-sh-${pn.shot}" style="--w:${st === "webtoon" ? 12 : (E.artStyle(st) === "comic" ? LAYOUT_COMIC : LAYOUT)[g.panels.length][i]}">
-            ${ui.blank ? "" : `<div class="cs-art">${background(s, pn, false, st)}</div>`}
-            <div class="cs-words">
-              ${pn.beats.filter(b => b.t === "caption").map(b => `<p class="cs-cap" dir="ltr">${esc(b.text)}</p>`).join("")}
-              ${pn.beats.filter(b => b.t === "line").map((b, k) => `<p class="cs-bub cs-b-${b.how || "says"} ${k % 2 ? "cs-b2" : ""} ${order.indexOf(b.who) < 0 ? "cs-off" : ""}" dir="ltr">${ui.blank ? `<b>${esc(b.who || "?")}</b> ` : ""}${esc(b.text)}</p>`).join("")}
-            </div>
-            <div class="cs-figs">${ui.blank ? `<p class="cs-drawme" dir="ltr">${esc(E.artNote(p, s, pn))}</p>` : figs}</div>
-            ${pn.beats.filter(b => b.t === "sfx").map(b => { const x = b.key && E.SFX[b.key]; return `<p class="cs-sfx" dir="ltr">${x ? (!E.jp(st) ? esc(x.en) : esc(x.ro) + `<small lang="ja">${x.jp}</small>`) : esc(b.text)}</p>`; }).join("")}
-            ${act && !ui.blank && !(p.framed && pn.beats.some(b => b.t === "line" || b.t === "caption")) ? `<p class="cs-cap cs-actcap" dir="ltr">${esc(act.text)}</p>` : ""}
-          </div>`; }).join("")}
-        <span class="cs-no" dir="ltr">${g.n}</span></article>`; }).join("");
-  }
-
   function castHtml(p) {
     return `<div class="grid grid-3 cs-castgrid">${p.cast.map((c, i) => `<div class="cs-char cs-${E.artStyle(p.style)}"><svg viewBox="-6 -24 112 152" role="img" aria-label="${esc(c.name)}">${figure(c, i ? "happy" : "determined", p.style, "", F.of(p, c))}</svg>
       ${ui.edit ? `<div class="field"><label for="cs-n${i}">Name</label><input id="cs-n${i}" maxlength="24" value="${esc(c.name)}" onchange="ComicStudio.rename(${i},this.value)"></div>
@@ -369,7 +351,8 @@ const ComicStudio = (function () {
   const readBook = slug => fetch("books/" + slug + ".json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
 
   return {
-    view, left, sample, showcase, _draw: { figure, background }, showing: () => ui.open && ui.tab === "motion" ? ui.open : null, _ui: ui, _figure: figure, _bg: BG,
+    view, left, sample, showcase, _draw: { figure, background, crop }, showing: () => ui.open && ui.tab === "motion" ? ui.open : null, _ui: ui, _figure: figure, _bg: BG, keepNow: save, demo,
+    look(k) { ui.look = k; keepDraft(); render(); },
     src(k) { ui.src = k; ui.msg = ""; keepDraft(); render(); },
     pick(f, v) { ui[f] = v; ui.msg = ""; keepDraft(); render(); },
     type(f, v) { ui[f] = v; keepDraft(); },
@@ -441,9 +424,9 @@ const ComicStudio = (function () {
     keep(p, paid) {
       if (p.error) return fail(p.error);
       if (load().length >= KEEP) return fail("You have " + KEEP + " saved comics, which is the most this device keeps. Delete one you don't need first.");
-      p.id = "c" + Date.now().toString(36) + rand(1000); p.style = ui.style; p.faces = ui.faces; p.made = new Date().toLocaleDateString();
+      p.id = "c" + Date.now().toString(36) + rand(1000); p.style = ui.style; p.faces = ui.faces; p.made = new Date().toLocaleDateString(); if (ui.look !== "clean") p.book = { look: ui.look };
       if (!paid) try { localStorage.setItem("ll_made", made() + 1); } catch (e) { /* private browsing */ }
-      ui.open = p; ui.tab = firstTab(p); ui.edit = false; ui.blank = false; save();
+      ui.open = p; ui.tab = firstTab(p); ui.edit = false; save();
       render(); window.scrollTo(0, 0);
     },
     agree(v) { ui.agreed = v; try { v ? localStorage.setItem(AGREED, new Date().toISOString().slice(0, 10)) : localStorage.removeItem(AGREED); } catch (e) { /* private browsing */ } },
@@ -464,17 +447,16 @@ const ComicStudio = (function () {
       const p = ui.open; if (!p || !p.recipe) return;
       if (p.edited && !confirm("This writes a brand-new version and replaces the changes you made. Carry on?")) return;
       const n = E.fromIdea(Object.assign({}, p.recipe, { style: p.style, seed: rand(1e9) }));
-      n.id = p.id; n.style = p.style; n.faces = p.faces; n.made = p.made; n.recipe = p.recipe; ui.open = n; ui.edit = false; save(); render();
+      n.id = p.id; n.style = p.style; n.faces = p.faces; n.made = p.made; n.recipe = p.recipe; if (p.book) { n.book = Object.assign({}, p.book); ["pages", "panels", "words"].forEach(k => { delete n.book[k]; }); } ComicBook.forget(p.id); ui.open = n; ui.edit = false; save(); render();
     },
-    reopen(i) { const p = load()[i]; if (!p) return; ui.open = p; ui.tab = firstTab(p); ui.edit = false; ui.blank = false; render(); window.scrollTo(0, 0); },
+    reopen(i) { const p = load()[i]; if (!p) return; ui.open = p; ui.tab = firstTab(p); ui.edit = false; render(); window.scrollTo(0, 0); },
     close() { ui.open = null; ui.sure = false; ui.edit = false; ui.msg = ""; render(); window.scrollTo(0, 0); },
-    remove() { const p = ui.open; if (!p ) return; if (!ui.sure) { ui.sure = true; render(); return; } ui.sure = false; store(load().filter(x => x.id !== p.id)); ComicStudio.close(); },
+    remove() { const p = ui.open; if (!p ) return; if (!ui.sure) { ui.sure = true; render(); return; } ui.sure = false; store(load().filter(x => x.id !== p.id)); ComicBook.forget(p.id); ComicStudio.close(); },
     reface(k) { const p = ui.open; p.faces = k; p.cast.forEach(c => { delete c.face; }); save(); render(); },
     restyle(k) { ui.open.style = k; if (k === "motion") { ui.tab = "motion"; ui.edit = false; } save(); render(); },
-    tab(k) { ui.tab = k; ui.sure = false; if (k === "pages" || k === "motion") ui.edit = false; render(); },
+    tab(k) { ui.tab = k; ui.sure = false; if (k === "pages" || k === "motion" || k === "publish") ui.edit = false; render(); },
     edit() { ui.edit = !ui.edit; render(); },
     editWords() { if (ui.tab !== "comic" && ui.tab !== "scene") ui.tab = "comic"; ui.edit = true; render(); },
-    blank() { ui.blank = !ui.blank; render(); },
 
     setTitle(v) { ui.open.title = v || "My Comic"; ui.open.edited = true; save(); },
     set(id, f, v) {
@@ -485,7 +467,7 @@ const ComicStudio = (function () {
       save(); if (f !== "text") render();
     },
     sure(id) { const x = find(id); if (x) { delete x.b.unsure; save(); render(); } },
-    cut(id) { const x = find(id); if (!x) return; if (x.s.beats.length === 1) { showToast("A scene needs at least one thing in it."); return; } const [gone] = x.s.beats.splice(x.i, 1); if (gone.np && x.s.beats[x.i]) x.s.beats[x.i].np = true; ui.open.edited = true; save(); render(); },
+    cut(id) { const x = find(id); if (!x) return; if (x.s.beats.length === 1) { showToast("A scene needs at least one thing in it."); return; } const [gone] = x.s.beats.splice(x.i, 1); if (x.s.beats[x.i]) ComicBook.hand(ui.open, gone.id, x.s.beats[x.i].id); if (gone.np && x.s.beats[x.i]) x.s.beats[x.i].np = true; ui.open.edited = true; save(); render(); },
     add(after, t) {
       const x = find(after); if (!x) return; const p = ui.open;
       const b = { id: p.nextId++, t, text: { line: "New words go here.", action: "Something happens.", caption: "Meanwhile...", sfx: "BANG!" }[t] };

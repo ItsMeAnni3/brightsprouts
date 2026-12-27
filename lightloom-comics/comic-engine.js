@@ -1144,7 +1144,8 @@ const ComicEngine = (function () {
         let shot = i === 0 ? "wide" : spk.length > 1 ? "two" : act && sfxFor(act.text) ? "full" : lines.length ? (/[!]/.test(txt) || pn.mood !== "calm" ? "close" : "medium") : "medium";
         if (shot === prev) shot = { close: "over", medium: "low", two: "over", full: "low", wide: "full" }[shot] || "medium";
         if (shot === "over" && pn.who.length < 2) shot = prev === "medium" ? "close" : "medium";
-        prev = pn.shot = shot; pn.camera = SHOTS[shot][style || p.style] || SHOTS[shot].manga;
+        prev = pn.shot = shot; const own = ((p.book || {}).panels || {})[pn.beats[0].id] || {};      // the reader's own choices in the page editor
+        if (SHOTS[own.shot]) pn.shot = shot = own.shot; if (own.mood) pn.mood = own.mood; pn.camera = SHOTS[shot][style || p.style] || SHOTS[shot].manga;
         const n = words(lines.map(l => l.text).join(" ")).length, cw = words(pn.beats.filter(b => b.t === "caption").map(b => b.text).join(" ")).length;
         pn.secs = Math.max(2, Math.round((n + cw) / 2.4 + (act ? 2 : 0) + (i === 0 ? 1 : 0)));
         pn.cut = cut++;

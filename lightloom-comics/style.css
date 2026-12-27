@@ -2,6 +2,8 @@
    The colours below are for the site around the comics. The drawn pages further down keep their own printing inks. */
 @font-face{font-family:"Instrument Sans";font-weight:400 700;font-stretch:75% 100%;src:url(fonts/instrument-sans.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Dela Gothic One";src:url(fonts/dela-gothic-one-latin-400-normal.woff2);font-display:swap}
+@font-face{font-family:"Bangers";src:url(fonts/bangers.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Patrick Hand";src:url(fonts/patrick-hand.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Comic Neue";src:url(fonts/comic-neue-latin-400-normal.woff2);font-display:swap}
 @font-face{font-family:"Comic Neue";font-weight:700;src:url(fonts/comic-neue-latin-700-normal.woff2);font-display:swap}
 :root{color-scheme:dark;--bg:#09080f;--card:#13111d;--up:#1c1929;--rule:#2c2840;--edge:#6d678a;--fg:#efedf7;--mut:#aaa5c4;--acc:#ffb86b;--on:#1c1205;--bad:#ff8ba3;--tint:#221a1c;
@@ -188,3 +190,34 @@ footer{display:flex;flex-wrap:wrap;gap:6px 28px;justify-content:space-between;bo
   .cs-webtoon .cs-fig svg,.cs-webtoon .cs-sh-close .cs-fig svg{height:125px}.cs-webtoon .cs-words{padding:10px 12px;gap:8px}.cs-webtoon .cs-bub{font-size:.9rem}
 }
 @media print{:root{color-scheme:light;--bg:#fff;--card:#fff;--up:#f3f3f6;--rule:#cfcdd8;--edge:#77757f;--fg:#14131a;--mut:#4a4854;--acc:#7a3d00;--tint:#fff}.cs-script{max-width:none}.cs-char svg{background:none}}
+/* ---------- The page editor ---------- */
+.bk{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:32px;align-items:start}
+.bk-pages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:28px;justify-items:center}
+.bk-page{position:relative;margin:0;width:100%;max-width:760px;background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.45);user-select:none;-webkit-user-select:none}
+.bk-page canvas{display:block;width:100%;height:100%;cursor:pointer}
+.bk-box{position:absolute;touch-action:none;box-sizing:border-box}
+.bk-item{cursor:move;outline:2px solid #1f7bff;outline-offset:3px;border-radius:3px}.bk-item:focus-visible{outline-width:4px}
+.bk-panel{outline:3px solid #1f7bff;outline-offset:-3px;pointer-events:none}
+@media(hover:hover){.bk-panel[data-drag]{pointer-events:auto;cursor:grab}}
+.bk-size,.bk-tail::before{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #1f7bff;box-sizing:border-box}
+.bk-size{right:-13px;bottom:-13px;cursor:nwse-resize;touch-action:none}.bk-size::after{content:"";position:absolute;inset:-14px}
+.bk-tail{cursor:crosshair;z-index:2}.bk-tail::before{left:-9px;top:-9px;background:#1f7bff;border-color:#fff}.bk-tail::after{content:"";position:absolute;left:-22px;top:-22px;width:44px;height:44px}
+.bk-side{position:sticky;top:82px;max-height:calc(100vh - 100px);overflow:auto;background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:20px}
+.bk-side h3{margin:0 0 12px;font-size:1.15rem}.bk-side h4,.lk-form h4{margin:18px 0 9px;font-size:.92rem;font-weight:600;color:var(--mut)}.bk-side .field{margin-bottom:14px}.bk-side .bk-styles{margin:26px 0 0;padding-top:20px;border-top:1px solid var(--rule)}
+.bk-tip{color:var(--mut);font-size:.94rem;margin:0 0 16px}.bk-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.bk-row .btn{padding:8px 14px;font-size:.95rem}.bk-head{justify-content:space-between;align-items:center;margin:0 0 6px}.bk-head h3{margin:0}
+.bk-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bk-seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}.bk-seg button,.bk-lays button{border:1px solid var(--rule);background:var(--up);border-radius:7px;min-height:44px;padding:7px 12px;font-size:.93rem}.bk-seg button[aria-pressed=true],.bk-lays button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);background:var(--tint)}
+.bk-range{display:grid;grid-template-columns:8em 1fr;gap:10px;align-items:center;min-height:44px;font-size:.95rem}.bk-range input{width:100%;accent-color:var(--acc);height:32px}
+.bk-lays{display:flex;flex-wrap:wrap;gap:8px}.bk-lays button{padding:5px;width:52px}.bk-lays svg{display:block;width:100%}.bk-lays polygon{fill:currentColor;opacity:.75}
+.lk{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:9px}
+.lk-b{display:block;padding:0;border:1px solid var(--rule);background:var(--up);border-radius:8px;overflow:hidden;text-align:left;font-size:.82rem;line-height:1.25}.lk-b canvas{display:block;width:100%;aspect-ratio:300/220;height:auto;background:#2a263c}.lk-b span{display:block;padding:6px 8px 8px}.lk-b:hover{border-color:var(--edge)}.lk-b.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);color:var(--acc)}
+.lk-form .lk{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.lk-form h4:first-child{margin-top:0}
+#pv-art{display:block;width:100%;height:auto;background:#fff;border:3px solid #14131a;border-radius:2px}
+/* ---------- Publish ---------- */
+.pub-top{display:grid;grid-template-columns:minmax(150px,250px) minmax(0,1fr);gap:34px;align-items:center;margin-bottom:28px}.pub-top canvas{width:100%;height:auto;box-shadow:0 18px 50px rgba(0,0,0,.5);background:#2a263c}.pub-top h2{margin:0 0 6px;font-size:1.7rem}.pub-top p{color:var(--mut)}.pub-top .field{margin-top:20px;max-width:26em}
+.pub-c{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:18px 0;margin:0;border-top:1px solid var(--rule)}.pub-c h3{margin:0;font-size:1.1rem}.pub-c small{font-weight:500;color:var(--mut);margin-left:6px}.pub-c p{color:var(--mut);margin-top:4px;max-width:46em}.pub-c .btn{flex:none;min-width:10em}.pub-c .pub-w{color:var(--acc)}
+@media(max-width:1240px){.bk{grid-template-columns:minmax(0,1fr) 320px;gap:22px}}
+@media(max-width:860px){.bk{grid-template-columns:minmax(0,1fr)}.bk-side{position:static;max-height:none;padding:18px}
+.bk-side.bk-has{position:fixed;z-index:20;inset:auto 0 0;max-height:46vh;border-radius:14px 14px 0 0;border-inline:0;border-bottom:0;box-shadow:0 -14px 40px rgba(0,0,0,.6);padding-bottom:max(18px,env(safe-area-inset-bottom))}.bk:has(.bk-has){padding-bottom:48vh}
+.pub-top{grid-template-columns:120px minmax(0,1fr);gap:18px}.pub-c{display:block}.pub-c .btn{margin-top:12px}}
+@media print{.bk-side,.bk-box{display:none!important}.bk{display:block}.bk-pages{display:block}.bk-page{max-width:none;box-shadow:none;break-after:page;break-inside:avoid}}
